@@ -173,8 +173,9 @@ Trừ register, login và refresh, các endpoint sau yêu cầu access token.
 | GET      | `/api/users/:id`                 | Hồ sơ công khai                    |
 | PUT      | `/api/users/profile`             | Sửa hồ sơ của mình                 |
 | PUT      | `/api/users/password`            | Đổi mật khẩu                       |
+| POST     | `/api/users/password/set`        | Đặt mật khẩu local (tài khoản Google) |
 | PUT      | `/api/users/:id/avatar`          | Upload avatar                      |
-| GET/POST | `/api/users/:id/gallery`         | Xem/upload gallery                 |
+| GET/POST/DEL | `/api/users/:id/gallery`     | Xem / upload / xóa ảnh gallery     |
 | POST     | `/api/users/upload`              | Upload attachment                  |
 | GET      | `/api/users/blocked`             | Danh sách user đã chặn             |
 | POST/DEL | `/api/users/:id/block`           | Chặn / bỏ chặn user                |
@@ -205,16 +206,18 @@ Trừ register, login và refresh, các endpoint sau yêu cầu access token.
 
 | Method   | Endpoint                                 | Chức năng                     |
 | -------- | ---------------------------------------- | ----------------------------- |
-| POST/GET | `/api/posts`                             | Tạo bài / lấy feed phân trang |
-| GET      | `/api/posts/saved`                       | Bài đã lưu                    |
-| GET      | `/api/posts/:id`                         | Chi tiết bài                  |
-| GET      | `/api/posts/user/:userId`                | Bài của user                  |
-| POST     | `/api/posts/:id/like`                    | Bật/tắt like                  |
-| POST     | `/api/posts/:id/save`                    | Bật/tắt save                  |
-| DELETE   | `/api/posts/:id`                         | Xóa theo quyền owner/admin    |
-| POST     | `/api/posts/upload`                      | Upload media                  |
-| POST/GET | `/api/posts/:id/comments`                | Tạo/lấy bình luận             |
-| DELETE   | `/api/posts/:postId/comments/:commentId` | Xóa bình luận theo quyền      |
+| POST/GET | `/api/posts`                             | Tạo bài / lấy & tìm feed (`?q=...`) |
+| PATCH    | `/api/posts/:id`                         | Sửa bài viết (chỉ tác giả)          |
+| GET      | `/api/posts/saved`                       | Bài đã lưu                          |
+| GET      | `/api/posts/:id`                         | Chi tiết bài                        |
+| GET      | `/api/posts/user/:userId`                | Bài của user                        |
+| POST     | `/api/posts/:id/like`                    | Bật/tắt like                        |
+| POST     | `/api/posts/:id/save`                    | Bật/tắt save                        |
+| DELETE   | `/api/posts/:id`                         | Xóa theo quyền owner/admin          |
+| POST     | `/api/posts/upload`                      | Upload media                        |
+| POST/GET | `/api/posts/:id/comments`                | Tạo (hỗ trợ reply 1 cấp) / lấy bình luận |
+| PATCH    | `/api/posts/:postId/comments/:commentId` | Sửa bình luận (chỉ tác giả)         |
+| DELETE   | `/api/posts/:postId/comments/:commentId` | Xóa bình luận theo quyền            |
 
 ## 11. Mô hình dữ liệu chính
 
