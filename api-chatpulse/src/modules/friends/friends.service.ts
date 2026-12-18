@@ -44,6 +44,13 @@ export class FriendsService {
       throw new NotFoundException("User not found");
     }
 
+    if (
+      typeof this.usersService.isBlockedBetween === "function" &&
+      (await this.usersService.isBlockedBetween(requesterId, addresseeId))
+    ) {
+      throw new ForbiddenException("Cannot send friend request to this user");
+    }
+
     // If the target already sent us a pending request, auto-accept it.
     const incoming = await this.friendRequestModel.findOne({
       requester: new Types.ObjectId(addresseeId),

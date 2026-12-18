@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Put,
+  Delete,
   Body,
   Param,
   Query,
@@ -77,6 +78,26 @@ export class UsersController {
       throw new BadRequestException("File is required");
     }
     return this.usersService.uploadFile(file);
+  }
+
+  @Get("blocked")
+  async getBlockedUsers(@CurrentUser() user: AuthUser) {
+    const users = await this.usersService.getBlockedUsers(user._id.toString());
+    return { users };
+  }
+
+  @Post(":id/block")
+  @HttpCode(HttpStatus.OK)
+  async blockUser(@Param("id") id: string, @CurrentUser() user: AuthUser) {
+    await this.usersService.blockUser(user._id.toString(), id);
+    return { success: true };
+  }
+
+  @Delete(":id/block")
+  @HttpCode(HttpStatus.OK)
+  async unblockUser(@Param("id") id: string, @CurrentUser() user: AuthUser) {
+    await this.usersService.unblockUser(user._id.toString(), id);
+    return { success: true };
   }
 
   @Get(":id")

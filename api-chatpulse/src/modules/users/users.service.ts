@@ -5,7 +5,7 @@ import {
   ForbiddenException,
 } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
-import { Model, QueryFilter } from "mongoose";
+import { Model, QueryFilter, Types } from "mongoose";
 import * as bcrypt from "bcrypt";
 import { User, UserDocument } from "./schemas/user.schema";
 import { UpdateProfileDto } from "./dto/update-profile.dto";
@@ -330,5 +330,60 @@ export class UsersService {
     );
     user.password = hashedNewPassword;
     await user.save();
+  }
+
+  async blockUser(userId: string, targetUserId: string): Promise<void> {
+    if (userId === targetUserId) {
+      throw new BadRequestException("You cannot block yourself");
+    }
+    const target = await this.userModel.findById(targetUserId).exec();
+    if (!target) {
+      throw new NotFoundException("User not found");
+    }
+    await this.userModel
+      .findByIdAndUpdate(
+        userId,
+        { $addToSet: { blockedUsers: new Types.ObjectId(targetUserId) } },
+        { new: true },
+      )
+      .exec();
+  }
+
+  async unblockUser(userId: string, targetUserId: string): Promise<void> {
+    await this.userModel
+      .findByIdAndUpdate(
+        userId,
+        { $pull: { blockedUsers: new Types.ObjectId(targetUserId) } },
+        { new: true },
+      )
+      .exec();
+  }
+
+  async getBlockedUsers(userId: string): Promise<UserDocument[]> {
+    const user = await this.userModel
+      .findById(userId)
+      .populate("blockedUsers", "name email avatar status")
+      .exec();
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+    return (user.blockedUsers as unknown as UserDocument[]) || [];
+  }
+
+  async isBlockedBetween(userA: string, userB: string): Promise<boolean> {
+    if (!Types.ObjectId.isValid(userA) || !Types.ObjectId.isValid(userB)) {
+      return false;
+    }
+    const idA = new Types.ObjectId(userA);
+    const idB = new Types.ObjectId(userB);
+    const hit = await this.userModel
+      .exists({
+        $or: [
+          { _id: idA, blockedUsers: idB },
+          { _id: idB, blockedUsers: idA },
+        ],
+      })
+      .exec();
+    return Boolean(hit);
   }
 }

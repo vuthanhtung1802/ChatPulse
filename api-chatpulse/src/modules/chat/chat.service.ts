@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import { Model, Types } from "mongoose";
@@ -11,6 +12,7 @@ import {
   ConversationDocument,
 } from "./schemas/conversation.schema";
 import { Message, MessageDocument } from "./schemas/message.schema";
+import { UsersService } from "../users/users.service";
 
 @Injectable()
 export class ChatService {
@@ -18,6 +20,7 @@ export class ChatService {
     @InjectModel(Conversation.name)
     private conversationModel: Model<ConversationDocument>,
     @InjectModel(Message.name) private messageModel: Model<MessageDocument>,
+    @Optional() private readonly usersService?: UsersService,
   ) {}
 
   async createConversation(
@@ -185,6 +188,23 @@ export class ChatService {
       throw new NotFoundException(
         "Sender is not a participant in this conversation",
       );
+    }
+
+    if (!conversation.isGroup && this.usersService) {
+      const otherParticipant = conversation.participants.find(
+        (p) => p.toString() !== senderId,
+      );
+      if (
+        otherParticipant &&
+        (await this.usersService.isBlockedBetween(
+          senderId,
+          otherParticipant.toString(),
+        ))
+      ) {
+        throw new ForbiddenException(
+          "Cannot send messages in a blocked conversation",
+        );
+      }
     }
     if (conversation.hiddenBy.length > 0) {
       conversation.hiddenBy = [];
