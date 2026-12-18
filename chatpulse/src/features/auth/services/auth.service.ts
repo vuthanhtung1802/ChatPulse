@@ -9,10 +9,7 @@ export const authService = {
       password,
     });
     if (response.data.accessToken) {
-      tokenStorage.setTokens(
-        response.data.accessToken,
-        response.data.refreshToken,
-      );
+      tokenStorage.setTokens(response.data.accessToken);
     }
     return response.data;
   },
@@ -20,27 +17,20 @@ export const authService = {
   async login(email: string, password: string) {
     const response = await apiClient.post("/auth/login", { email, password });
     if (response.data.accessToken) {
-      tokenStorage.setTokens(
-        response.data.accessToken,
-        response.data.refreshToken,
-      );
+      tokenStorage.setTokens(response.data.accessToken);
     }
     return response.data;
   },
 
   async loginWithGoogle(credential: string) {
     const response = await apiClient.post("/auth/google", { credential });
-    tokenStorage.setTokens(
-      response.data.accessToken,
-      response.data.refreshToken,
-    );
+    tokenStorage.setTokens(response.data.accessToken);
     return response.data;
   },
 
   async logout() {
-    const refreshToken = tokenStorage.getRefreshToken();
     try {
-      await apiClient.post("/auth/logout", { refreshToken });
+      await apiClient.post("/auth/logout");
     } finally {
       tokenStorage.clearTokens();
     }

@@ -2,20 +2,17 @@ import axios from "axios";
 import { API_URL } from "../../config/env";
 
 export const ACCESS_TOKEN_KEY = "chatpulse_accessToken";
-export const REFRESH_TOKEN_KEY = "chatpulse_refreshToken";
+const LEGACY_REFRESH_TOKEN_KEY = "chatpulse_refreshToken";
 
 export const tokenStorage = {
   getAccessToken: () => sessionStorage.getItem(ACCESS_TOKEN_KEY),
-  getRefreshToken: () => sessionStorage.getItem(REFRESH_TOKEN_KEY),
-  setTokens: (accessToken: string, refreshToken?: string) => {
+  setTokens: (accessToken: string) => {
     sessionStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
-    if (refreshToken) {
-      sessionStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
-    }
+    sessionStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
   },
   clearTokens: () => {
     sessionStorage.removeItem(ACCESS_TOKEN_KEY);
-    sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+    sessionStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
   },
 };
 
@@ -26,6 +23,7 @@ export const notifyUnauthorized = () => {
 
 export const apiClient = axios.create({
   baseURL: API_URL,
+  withCredentials: true,
 });
 
 apiClient.interceptors.request.use(
@@ -86,12 +84,13 @@ apiClient.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        const refreshToken = tokenStorage.getRefreshToken();
-        const response = await axios.post(`${API_URL}/auth/refresh`, {
-          refreshToken,
-        });
-        const { accessToken, refreshToken: newRefreshToken } = response.data;
-        tokenStorage.setTokens(accessToken, newRefreshToken);
+        const response = await axios.post(
+          `${API_URL}/auth/refresh`,
+          {},
+          { withCredentials: true },
+        );
+        const { accessToken } = response.data;
+        tokenStorage.setTokens(accessToken);
 
         apiClient.defaults.headers.common["Authorization"] =
           `Bearer ${accessToken}`;
