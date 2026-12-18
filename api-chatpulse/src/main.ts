@@ -4,6 +4,7 @@ import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { ValidationPipe } from "@nestjs/common";
 import cookieParser = require("cookie-parser");
+import helmet from "helmet";
 import { ConfigService } from "@nestjs/config";
 import { parseCorsOrigins } from "./config/environment";
 
@@ -13,6 +14,13 @@ async function bootstrap() {
 
   // Set global prefix
   app.setGlobalPrefix("api");
+
+  // Security headers (allow cross-origin media such as Cloudinary assets)
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+    }),
+  );
 
   // Enable cookie parser
   app.use(cookieParser());
