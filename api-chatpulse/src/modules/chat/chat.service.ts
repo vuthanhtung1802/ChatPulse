@@ -319,6 +319,41 @@ export class ChatService {
     return messages.reverse();
   }
 
+  async searchMessages(
+    conversationId: string,
+    userId: string,
+    keyword: string,
+    limit: number = 30,
+  ): Promise<MessageDocument[]> {
+    if (!(await this.hasParticipant(conversationId, userId))) {
+      throw new ForbiddenException(
+        "You are not a participant of this conversation",
+      );
+    }
+    const trimmed = keyword.trim();
+    if (!trimmed) {
+      return [];
+    }
+
+    const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const convObjectId = new Types.ObjectId(conversationId);
+    const userObjectId = new Types.ObjectId(userId);
+
+    const messages = await this.messageModel
+      .find({
+        conversationId: convObjectId,
+        deletedBy: { $ne: userObjectId },
+        isRecalled: false,
+        content: { $regex: new RegExp(escaped, "i") },
+      })
+      .populate("sender", "name email avatar")
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .exec();
+
+    return messages.reverse();
+  }
+
   async recallMessage(
     messageId: string,
     userId: string,
@@ -439,14 +474,18 @@ export class ChatService {
     }
     const convObjectId = new Types.ObjectId(conversationId);
     const userObjectId = new Types.ObjectId(userId);
+    const now = new Date();
     const result = await this.messageModel
       .updateMany(
         {
           conversationId: convObjectId,
           sender: { $ne: userObjectId },
-          status: { $ne: "read" },
+          "readBy.user": { $ne: userObjectId },
         },
-        { $set: { status: "read" } },
+        {
+          $set: { status: "read" },
+          $push: { readBy: { user: userObjectId, readAt: now } },
+        },
       )
       .exec();
 
@@ -454,7 +493,7 @@ export class ChatService {
       .findById(convObjectId)
       .exec();
     if (conversation) {
-      this.upsertReadCursor(conversation, userId, new Date());
+      this.upsertReadCursor(conversation, userId, now);
       await conversation.save();
     }
 

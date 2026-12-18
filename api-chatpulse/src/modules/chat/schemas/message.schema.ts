@@ -63,6 +63,17 @@ export class Message {
     default: [],
   })
   deletedBy: Types.ObjectId[];
+
+  @Prop({
+    type: [
+      {
+        user: { type: Types.ObjectId, ref: "User", required: true },
+        readAt: { type: Date, required: true },
+      },
+    ],
+    default: [],
+  })
+  readBy: Array<{ user: Types.ObjectId; readAt: Date }>;
 }
 
 export const MessageSchema = SchemaFactory.createForClass(Message);
@@ -70,3 +81,4 @@ MessageSchema.index(
   { sender: 1, clientMessageId: 1 },
   { unique: true, partialFilterExpression: { clientMessageId: { $gt: "" } } },
 );
+MessageSchema.index({ conversationId: 1, createdAt: -1 });

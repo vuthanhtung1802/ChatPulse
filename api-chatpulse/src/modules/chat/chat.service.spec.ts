@@ -116,4 +116,31 @@ describe("ChatService unread counts & readCursors", () => {
       service.removeGroupMember(convId, adminId.toString(), ownerId.toString()),
     ).rejects.toThrow("Cannot remove the group owner");
   });
+
+  it("searches non-recalled messages in a conversation for participants", async () => {
+    const { service, conversationModel, messageModel } = createService();
+    conversationModel.findOne.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ _id: convId }),
+      }),
+    });
+    const execMock = jest.fn().mockResolvedValue([{ _id: "m1", content: "hello world" }]);
+    const limitMock = jest.fn().mockReturnValue({ exec: execMock });
+    const sortMock = jest.fn().mockReturnValue({ limit: limitMock });
+    const populateMock = jest.fn().mockReturnValue({ sort: sortMock });
+    (messageModel as Record<string, jest.Mock>).find = jest
+      .fn()
+      .mockReturnValue({ populate: populateMock });
+
+    const results = await service.searchMessages(convId, userId, "hello");
+
+    expect(results).toHaveLength(1);
+    expect((messageModel as Record<string, jest.Mock>).find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conversationId: new Types.ObjectId(convId),
+        deletedBy: { $ne: new Types.ObjectId(userId) },
+        isRecalled: false,
+      }),
+    );
+  });
 });

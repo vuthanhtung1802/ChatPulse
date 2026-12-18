@@ -68,6 +68,20 @@ export class ChatController {
     return { conversations };
   }
 
+  @Get(":id/messages/search")
+  async searchMessages(
+    @Param("id") conversationId: string,
+    @Query("q") keyword: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const messages = await this.chatService.searchMessages(
+      conversationId,
+      user._id.toString(),
+      keyword || "",
+    );
+    return { messages };
+  }
+
   @Get(":id/messages")
   async getMessages(
     @Param("id") conversationId: string,
