@@ -57,6 +57,7 @@ export const Messages: React.FC = () => {
   const [searching, setSearching] = useState(false);
   const [groupModalOpen, setGroupModalOpen] = useState(false);
   const [blockedIds, setBlockedIds] = useState<Set<string>>(new Set());
+  const [mobileShowChat, setMobileShowChat] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -156,16 +157,25 @@ export const Messages: React.FC = () => {
         conversations={conversations}
         activeConversationId={activeConversationId}
         isTyping={isTyping}
-        onSelect={setActiveConversationId}
+        onSelect={(id) => {
+          setActiveConversationId(id);
+          setMobileShowChat(true);
+        }}
+        className={mobileShowChat ? "hidden lg:flex" : "flex"}
       />
 
       {/* RIGHT PANEL: Chat Workspace */}
-      <section className="flex-1 flex flex-col h-full bg-surface-container-lowest overflow-hidden">
+      <section
+        className={`flex-1 flex-col h-full bg-surface-container-lowest overflow-hidden ${
+          mobileShowChat ? "flex" : "hidden lg:flex"
+        }`}
+      >
         {activeConv ? (
           <ChatHeader
             conversation={activeConv}
             isGroup={Boolean(activeConv.isGroup)}
             isBlocked={isParticipantBlocked}
+            onBack={() => setMobileShowChat(false)}
             onStartCall={handleStartCall}
             onToggleSearch={() => setSearchOpen((prev) => !prev)}
             onOpenGroupManage={

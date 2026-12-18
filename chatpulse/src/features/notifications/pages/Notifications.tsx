@@ -46,6 +46,8 @@ export const Notifications: React.FC = () => {
         return <Newspaper size={16} className="text-secondary" />;
       case "like":
         return <Heart size={16} className="text-error" fill="currentColor" />;
+      case "comment":
+        return <MessageSquare size={16} className="text-tertiary" />;
       case "mention":
         return <AtSign size={16} className="text-secondary" />;
       case "friend":

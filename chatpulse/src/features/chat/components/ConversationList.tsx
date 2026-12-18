@@ -7,6 +7,7 @@ interface ConversationListProps {
   activeConversationId: string;
   isTyping: Record<string, boolean>;
   onSelect: (id: string) => void;
+  className?: string;
 }
 
 export const ConversationList: React.FC<ConversationListProps> = ({
@@ -14,6 +15,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
   activeConversationId,
   isTyping,
   onSelect,
+  className = "",
 }) => {
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -24,7 +26,9 @@ export const ConversationList: React.FC<ConversationListProps> = ({
   );
 
   return (
-    <section className="w-80 border-r border-outline-variant/60 bg-surface-container-low flex flex-col h-full select-none shrink-0">
+    <section
+      className={`w-full lg:w-80 border-r border-outline-variant/60 bg-surface-container-low flex flex-col h-full select-none shrink-0 ${className}`}
+    >
       <div className="p-4 border-b border-outline-variant/50 space-y-3 bg-surface-container-low/90">
         <h3 className="font-display font-bold text-base text-on-surface">
           Conversations

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { SideNavBar } from "../../components/layout/SideNavBar";
 import { SearchFriendModal } from "../../features/users/components/SearchFriendModal";
@@ -11,6 +11,7 @@ import { useChat } from "../../features/chat/ChatContext";
 export const DashboardLayout: React.FC = () => {
   const [isNewChatOpen, setIsNewChatOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const {
     notificationToast,
     dismissNotificationToast,
@@ -35,14 +36,14 @@ export const DashboardLayout: React.FC = () => {
     <div className="w-full h-full flex overflow-hidden bg-background">
       <SideNavBar onNewChatClick={() => setIsNewChatOpen(true)} />
 
-      <main className="flex-1 flex flex-col h-full overflow-hidden relative">
+      <main className="flex-1 flex flex-col h-full overflow-hidden relative pb-16 md:pb-0">
         <AnimatePresence mode="wait">
           <motion.div
-            key={window.location.pathname}
-            initial={{ opacity: 0, y: 8 }}
+            key={location.pathname}
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: "easeInOut" }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18, ease: "easeInOut" }}
             className="w-full h-full flex flex-col"
           >
             <Outlet />

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  ArrowLeft,
   Ban,
   MoreVertical,
   Phone,
@@ -13,6 +14,7 @@ interface ChatHeaderProps {
   conversation: Conversation;
   isGroup: boolean;
   isBlocked?: boolean;
+  onBack?: () => void;
   onStartCall: (type: "voice" | "video") => void;
   onToggleSearch?: () => void;
   onOpenGroupManage?: () => void;
@@ -22,6 +24,7 @@ interface ChatHeaderProps {
 export const ChatHeader: React.FC<ChatHeaderProps> = ({
   conversation,
   isBlocked = false,
+  onBack,
   onStartCall,
   onToggleSearch,
   onOpenGroupManage,
@@ -31,8 +34,18 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
 
   return (
     <header className="h-16 border-b border-outline-variant/60 bg-surface-container-lowest flex items-center justify-between px-5 shrink-0 z-10 relative">
-      <div className="flex items-center gap-3">
-        <div className="relative">
+      <div className="flex items-center gap-3 min-w-0">
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Back to conversations"
+            className="lg:hidden p-1.5 -ml-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-high cursor-pointer"
+          >
+            <ArrowLeft size={18} />
+          </button>
+        )}
+        <div className="relative shrink-0">
           {conversation.isGroup ? (
             conversation.groupAvatar ? (
               <img

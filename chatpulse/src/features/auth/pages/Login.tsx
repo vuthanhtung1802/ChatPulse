@@ -53,13 +53,19 @@ export const Login: React.FC = () => {
   return (
     <div className="w-full h-full min-h-screen bg-[radial-gradient(ellipse_at_top_right,var(--color-primary-container),transparent_60%)] dark:bg-[radial-gradient(ellipse_at_top_right,#1b253b,transparent_65%)] flex items-center justify-center p-4 relative overflow-hidden select-none">
       {/* Decorative ambient blurred blobs */}
-      <div className="absolute top-1/4 left-1/4 w-72 h-72 bg-primary/10 dark:bg-primary/5 rounded-full blur-3xl -z-10 animate-pulse duration-5000"></div>
-      <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-secondary/10 dark:bg-secondary/5 rounded-full blur-3xl -z-10 animate-pulse duration-3000"></div>
+      <div
+        aria-hidden="true"
+        className="absolute top-1/4 left-1/4 w-72 h-72 bg-primary/10 dark:bg-primary/5 rounded-full blur-3xl -z-10"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-tertiary/10 dark:bg-tertiary/5 rounded-full blur-3xl -z-10"
+      />
 
-      <div className="w-full max-w-md bg-surface-container-lowest/80 dark:bg-surface-container-low/75 backdrop-blur-md border border-outline-variant/60 rounded-3xl overflow-hidden shadow-2xl flex flex-col p-8 relative animate-in fade-in zoom-in-95 duration-300">
+      <div className="w-full max-w-md bg-surface-container-lowest/90 dark:bg-surface-container-low/85 backdrop-blur-md border border-outline-variant/70 rounded-3xl overflow-hidden shadow-2xl flex flex-col p-8 relative">
         {/* Brand Banner */}
         <div className="flex flex-col items-center text-center space-y-2 mb-8">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-primary to-secondary flex items-center justify-center text-white font-bold text-2xl shadow-md shadow-primary/20">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-primary to-tertiary flex items-center justify-center text-white font-extrabold text-2xl shadow-md shadow-primary/25">
             <span className="font-display">C</span>
           </div>
           <div>
@@ -73,8 +79,11 @@ export const Login: React.FC = () => {
         </div>
 
         {error && (
-          <div className="mb-5 p-3.5 rounded-xl bg-error-container/50 border border-error-container text-on-error-container text-xs font-medium flex items-center gap-2 animate-shake">
-            <ShieldCheck size={16} className="text-error" />
+          <div
+            role="alert"
+            className="mb-5 p-3.5 rounded-xl bg-error-container/50 border border-error-container text-on-error-container text-xs font-medium flex items-center gap-2"
+          >
+            <ShieldCheck size={16} aria-hidden="true" className="text-error shrink-0" />
             <span>{error}</span>
           </div>
         )}

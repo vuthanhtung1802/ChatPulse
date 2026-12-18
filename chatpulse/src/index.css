@@ -1,75 +1,83 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap");
 @import "tailwindcss";
 
 @layer base {
   :root {
-    --color-background: #f7f9fb;
-    --color-on-background: #191c1e;
-    --color-surface: #f7f9fb;
-    --color-on-surface: #191c1e;
-    --color-on-surface-variant: #414754;
+    --color-background: #f8fafc;
+    --color-on-background: #0f172a;
+    --color-surface: #f8fafc;
+    --color-on-surface: #0f172a;
+    --color-on-surface-variant: #475569;
     --color-surface-container-lowest: #ffffff;
-    --color-surface-container-low: #f2f4f6;
-    --color-surface-container: #eceef0;
-    --color-surface-container-high: #e6e8ea;
-    --color-surface-container-highest: #e0e3e5;
-    --color-outline: #717786;
-    --color-outline-variant: #c0c6d6;
+    --color-surface-container-low: #f1f5fd;
+    --color-surface-container: #e8effc;
+    --color-surface-container-high: #e2e8f0;
+    --color-surface-container-highest: #cbd5e1;
+    --color-outline: #64748b;
+    --color-outline-variant: #dbe4f3;
 
-    --color-primary: #005bb3;
+    /* Messenger Blue primary */
+    --color-primary: #2563eb;
     --color-on-primary: #ffffff;
-    --color-primary-container: #e6f0fa;
-    --color-on-primary-container: #003366;
+    --color-primary-container: #dbeafe;
+    --color-on-primary-container: #1e3a8a;
 
-    --color-secondary: #00677f;
+    /* Online Green secondary */
+    --color-secondary: #059669;
     --color-on-secondary: #ffffff;
-    --color-secondary-container: #e0f4f8;
-    --color-on-secondary-container: #003a48;
+    --color-secondary-container: #d1fae5;
+    --color-on-secondary-container: #064e3b;
 
-    --color-tertiary: #4f5d72;
+    /* Indigo tertiary */
+    --color-tertiary: #6366f1;
     --color-on-tertiary: #ffffff;
-    --color-tertiary-container: #eef2f6;
-    --color-on-tertiary-container: #1b2737;
+    --color-tertiary-container: #e0e7ff;
+    --color-on-tertiary-container: #312e81;
 
-    --color-error: #ba1a1a;
+    /* Destructive red */
+    --color-error: #dc2626;
     --color-on-error: #ffffff;
-    --color-error-container: #ffdad6;
-    --color-on-error-container: #93000a;
+    --color-error-container: #fee2e2;
+    --color-on-error-container: #7f1d1d;
   }
 
   .dark {
-    --color-background: #10131a;
-    --color-on-background: #e1e2ec;
-    --color-surface: #10131a;
-    --color-on-surface: #e1e2ec;
-    --color-on-surface-variant: #c2c6d6;
-    --color-surface-container-lowest: #0b0e15;
-    --color-surface-container-low: #191b23;
-    --color-surface-container: #1d2027;
-    --color-surface-container-high: #272a31;
-    --color-surface-container-highest: #32353c;
-    --color-outline: #8c909f;
-    --color-outline-variant: #424754;
+    --color-background: #0b0f19;
+    --color-on-background: #f1f5f9;
+    --color-surface: #0b0f19;
+    --color-on-surface: #f1f5f9;
+    --color-on-surface-variant: #94a3b8;
+    --color-surface-container-lowest: #0f172a;
+    --color-surface-container-low: #131c31;
+    --color-surface-container: #1a243b;
+    --color-surface-container-high: #1e293b;
+    --color-surface-container-highest: #334155;
+    --color-outline: #64748b;
+    --color-outline-variant: #26334d;
 
-    --color-primary: #adc6ff;
-    --color-on-primary: #002e6a;
-    --color-primary-container: #1b3a80;
-    --color-on-primary-container: #d9e2ff;
+    /* Messenger Blue dark */
+    --color-primary: #60a5fa;
+    --color-on-primary: #0b1a3b;
+    --color-primary-container: #1d3a7a;
+    --color-on-primary-container: #dbeafe;
 
-    --color-secondary: #4de0a3;
-    --color-on-secondary: #003824;
-    --color-secondary-container: #005238;
-    --color-on-secondary-container: #9dfad0;
+    /* Online Green dark */
+    --color-secondary: #34d399;
+    --color-on-secondary: #022c22;
+    --color-secondary-container: #064e3b;
+    --color-on-secondary-container: #a7f3d0;
 
-    --color-tertiary: #ffb786;
-    --color-on-tertiary: #502400;
-    --color-tertiary-container: #7e3a00;
-    --color-on-tertiary-container: #ffdbca;
+    /* Indigo dark */
+    --color-tertiary: #818cf8;
+    --color-on-tertiary: #1e1b4b;
+    --color-tertiary-container: #312e81;
+    --color-on-tertiary-container: #e0e7ff;
 
-    --color-error: #ffb4ab;
-    --color-on-error: #690005;
-    --color-error-container: #93000a;
-    --color-on-error-container: #ffdad6;
+    /* Destructive dark */
+    --color-error: #f87171;
+    --color-on-error: #450a0a;
+    --color-error-container: #7f1d1d;
+    --color-on-error-container: #fee2e2;
   }
 
   html,
@@ -82,14 +90,36 @@
     background-color: var(--color-background);
     color: var(--color-on-background);
     font-family:
+      "Plus Jakarta Sans",
       "Inter",
       system-ui,
       -apple-system,
       sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     overflow: hidden;
+    scroll-padding-top: 4rem;
   }
 
-  /* Custom high fidelity scrollbar */
+  /* Accessible keyboard focus ring across all interactive elements */
+  :where(button, a, input, textarea, select, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  /* Respect user motion preferences */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Custom high-fidelity scrollbar */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -140,7 +170,7 @@
   --color-error-container: var(--color-error-container);
   --color-on-error-container: var(--color-on-error-container);
 
-  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
-  --font-display: "Geist", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", monospace;
 }
