@@ -57,4 +57,18 @@ export const userService = {
     const response = await apiClient.delete(`/users/${userId}/block`);
     return response.data;
   },
+
+  async removeGalleryPhoto(userId: string, url: string) {
+    const response = await apiClient.delete(`/users/${userId}/gallery`, {
+      data: { url },
+    });
+    return response.data;
+  },
+
+  async setInitialPassword(newPassword: string) {
+    const response = await apiClient.post("/users/password/set", {
+      newPassword,
+    });
+    return response.data;
+  },
 };

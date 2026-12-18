@@ -2,8 +2,18 @@ import { apiClient } from "../../../lib/api/client";
 
 // Post Service
 export const postService = {
-  async getPosts(page = 1, limit = 10) {
-    const response = await apiClient.get(`/posts?page=${page}&limit=${limit}`);
+  async getPosts(page = 1, limit = 10, q?: string) {
+    const response = await apiClient.get("/posts", {
+      params: { page, limit, ...(q?.trim() ? { q: q.trim() } : {}) },
+    });
+    return response.data;
+  },
+
+  async updatePost(
+    postId: string,
+    payload: { content?: string; mood?: string; images?: string[] },
+  ) {
+    const response = await apiClient.patch(`/posts/${postId}`, payload);
     return response.data;
   },
 

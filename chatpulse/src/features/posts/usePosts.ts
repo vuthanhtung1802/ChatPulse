@@ -123,6 +123,37 @@ export function usePostsState(currentUser: User | null) {
     }
   };
 
+  const updatePost = async (
+    postId: string,
+    payload: { content?: string; mood?: string },
+  ) => {
+    try {
+      const data = await postService.updatePost(postId, payload);
+      if (data.post) {
+        setPosts((prev) =>
+          prev.map((p) => (p._id === postId ? { ...p, ...data.post } : p)),
+        );
+        setSavedPosts((prev) =>
+          prev.map((p) => (p._id === postId ? { ...p, ...data.post } : p)),
+        );
+      }
+    } catch (err) {
+      console.error("Error updating post", err);
+    }
+  };
+
+  const searchPosts = async (keyword: string) => {
+    setPostsLoading(true);
+    try {
+      const data = await postService.getPosts(1, 20, keyword);
+      setPosts(data.posts || []);
+    } catch (err) {
+      console.error("Error searching posts", err);
+    } finally {
+      setPostsLoading(false);
+    }
+  };
+
   return {
     posts,
     setPosts,
@@ -134,6 +165,8 @@ export function usePostsState(currentUser: User | null) {
     toggleSavePost,
     hidePost,
     createPost,
+    updatePost,
+    searchPosts,
     fetchSavedPosts,
   };
 }

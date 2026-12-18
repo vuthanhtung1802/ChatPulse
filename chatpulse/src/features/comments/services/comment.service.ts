@@ -30,6 +30,14 @@ export const commentService = {
     return response.data;
   },
 
+  async updateComment(postId: string, commentId: string, content: string) {
+    const response = await apiClient.patch(
+      `/posts/${postId}/comments/${commentId}`,
+      { content },
+    );
+    return response.data;
+  },
+
   async deleteComment(postId: string, commentId: string) {
     const response = await apiClient.delete(
       `/posts/${postId}/comments/${commentId}`,

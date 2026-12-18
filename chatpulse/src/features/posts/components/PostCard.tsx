@@ -15,6 +15,7 @@ import {
   Bookmark,
   BookmarkCheck,
   MoreHorizontal,
+  Pencil,
   Trash2,
   EyeOff,
 } from "lucide-react";
@@ -24,9 +25,11 @@ interface PostCardProps {
 }
 
 export const PostCard: React.FC<PostCardProps> = ({ post }) => {
-  const { toggleLikePost, toggleSavePost, hidePost } = usePosts();
+  const { toggleLikePost, toggleSavePost, hidePost, updatePost } = usePosts();
   const { currentUser } = useAuth();
   const [openMenu, setOpenMenu] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editContent, setEditContent] = useState(post.content);
   const [expandedComments, setExpandedComments] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -50,9 +53,9 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
     return () => clearTimeout(toastTimer.current);
   }, [toast]);
 
+  const isAuthor = !!currentUser && post.author._id === currentUser.id;
   const isOwnerOrAdmin =
-    !!currentUser &&
-    (post.author._id === currentUser.id || currentUser.role === "admin");
+    isAuthor || (!!currentUser && currentUser.role === "admin");
 
   const handleShare = async () => {
     const url = `${window.location.origin}/post/${post._id}`;
@@ -145,6 +148,19 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
                 ref={menuRef}
                 className="absolute top-full right-0 mt-1 bg-surface-container-lowest border border-outline-variant rounded-xl p-1.5 shadow-lg z-20 w-44"
               >
+                {isAuthor && (
+                  <button
+                    onClick={() => {
+                      setEditContent(post.content);
+                      setIsEditing(true);
+                      setOpenMenu(false);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-on-surface hover:bg-surface-container-high rounded-lg transition-colors cursor-pointer"
+                  >
+                    <Pencil size={14} />
+                    <span>Chỉnh sửa bài viết</span>
+                  </button>
+                )}
                 <button
                   onClick={handleHide}
                   className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs rounded-lg transition-colors cursor-pointer ${
@@ -172,9 +188,40 @@ export const PostCard: React.FC<PostCardProps> = ({ post }) => {
 
         {/* Content + attachments */}
         <div className="p-5 pt-4 space-y-4">
-          <p className="text-sm leading-relaxed text-on-surface/90 font-sans">
-            {post.content}
-          </p>
+          {isEditing ? (
+            <div className="space-y-2.5">
+              <textarea
+                value={editContent}
+                onChange={(e) => setEditContent(e.target.value)}
+                rows={3}
+                className="w-full rounded-xl bg-surface-container-low border border-outline-variant p-3 text-sm text-on-surface focus:outline-hidden focus:border-primary resize-none"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsEditing(false)}
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container-high cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await updatePost(post._id, { content: editContent.trim() });
+                    setIsEditing(false);
+                    setToast("Đã cập nhật bài viết");
+                  }}
+                  className="px-3.5 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold cursor-pointer"
+                >
+                  Lưu
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm leading-relaxed text-on-surface/90 font-sans">
+              {post.content}
+            </p>
+          )}
 
           {post.images && post.images.length > 0 && (
             <motion.div

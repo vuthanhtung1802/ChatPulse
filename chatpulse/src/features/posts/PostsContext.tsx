@@ -16,6 +16,11 @@ interface PostsContextValue {
     images?: string[],
     mood?: string,
   ) => Promise<void>;
+  updatePost: (
+    postId: string,
+    payload: { content?: string; mood?: string },
+  ) => Promise<void>;
+  searchPosts: (keyword: string) => Promise<void>;
   fetchSavedPosts: () => Promise<void>;
 }
 

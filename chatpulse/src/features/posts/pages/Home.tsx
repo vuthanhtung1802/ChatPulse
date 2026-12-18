@@ -24,7 +24,7 @@ const moods = [
 ];
 
 export const Home: React.FC = () => {
-  const { posts, postsLoading, createPost } = usePosts();
+  const { posts, postsLoading, createPost, searchPosts } = usePosts();
   const { currentUser } = useAuth();
   const [postText, setPostText] = useState("");
   const [selectedMood, setSelectedMood] = useState("");
@@ -34,6 +34,18 @@ export const Home: React.FC = () => {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const initialSearchRef = useRef(true);
+
+  useEffect(() => {
+    if (initialSearchRef.current) {
+      initialSearchRef.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      void searchPosts(searchQuery);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
