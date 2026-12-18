@@ -6,7 +6,12 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  Req,
+  Res,
+  UnauthorizedException,
 } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import type { Request, Response } from "express";
 import { AuthService } from "./auth.service";
 import { RegisterDto } from "./dto/register.dto";
 import { LoginDto } from "./dto/login.dto";
@@ -18,10 +23,18 @@ import {
 } from "../../shared/shared.module";
 import { AuthUser } from "../../shared/interfaces/auth-user.interface";
 import { GoogleLoginDto } from "./dto/google-login.dto";
+import {
+  clearRefreshTokenCookie,
+  extractRefreshTokenFromRequest,
+  setRefreshTokenCookie,
+} from "./auth.cookies";
 
 @Controller("auth")
 export class AuthController {
-  constructor(private authService: AuthService) {}
+  constructor(
+    private authService: AuthService,
+    private configService: ConfigService,
+  ) {}
 
   @Post("register")
   async register(@Body() registerDto: RegisterDto) {
@@ -38,14 +51,32 @@ export class AuthController {
 
   @Post("login")
   @HttpCode(HttpStatus.OK)
-  async login(@Body() loginDto: LoginDto) {
-    return this.authService.login(loginDto);
+  async login(
+    @Body() loginDto: LoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.login(loginDto);
+    setRefreshTokenCookie(res, result.refreshToken, this.configService);
+    return {
+      accessToken: result.accessToken,
+      user: result.user,
+    };
   }
 
   @Post("google")
   @HttpCode(HttpStatus.OK)
-  async loginWithGoogle(@Body() googleLoginDto: GoogleLoginDto) {
-    return this.authService.loginWithGoogle(googleLoginDto.credential);
+  async loginWithGoogle(
+    @Body() googleLoginDto: GoogleLoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.loginWithGoogle(
+      googleLoginDto.credential,
+    );
+    setRefreshTokenCookie(res, result.refreshToken, this.configService);
+    return {
+      accessToken: result.accessToken,
+      user: result.user,
+    };
   }
 
   @UseGuards(JwtAuthGuard)
@@ -53,9 +84,12 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async logout(
     @CurrentUser() user: AuthUser,
-    @Body() body?: { refreshToken?: string },
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    await this.authService.logout(user._id.toString(), body?.refreshToken);
+    const refreshToken = extractRefreshTokenFromRequest(req) ?? undefined;
+    await this.authService.logout(user._id.toString(), refreshToken);
+    clearRefreshTokenCookie(res, this.configService);
     return {
       message: "Logout successful",
     };
@@ -66,12 +100,23 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async refresh(
     @CurrentUser() user: AuthUser,
-    @Body() refreshTokenDto: RefreshTokenDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Body() _refreshTokenDto?: RefreshTokenDto,
   ) {
-    return this.authService.refreshTokens(
+    void _refreshTokenDto;
+    const refreshToken = extractRefreshTokenFromRequest(req);
+    if (!refreshToken) {
+      throw new UnauthorizedException("Refresh token is required");
+    }
+    const tokens = await this.authService.refreshTokens(
       user._id.toString(),
-      refreshTokenDto.refreshToken,
+      refreshToken,
     );
+    setRefreshTokenCookie(res, tokens.refreshToken, this.configService);
+    return {
+      accessToken: tokens.accessToken,
+    };
   }
 
   @UseGuards(JwtAuthGuard)
