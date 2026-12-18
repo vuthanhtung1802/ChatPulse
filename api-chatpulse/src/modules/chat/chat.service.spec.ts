@@ -80,4 +80,40 @@ describe("ChatService unread counts & readCursors", () => {
       }),
     );
   });
+
+  it("rejects updateGroup from non-admin member", async () => {
+    const { service, conversationModel } = createService();
+    const ownerId = new Types.ObjectId();
+    const memberId = new Types.ObjectId();
+    conversationModel.findById.mockResolvedValue({
+      _id: new Types.ObjectId(convId),
+      isGroup: true,
+      owner: ownerId,
+      admins: [ownerId],
+      participants: [ownerId, memberId],
+    });
+
+    await expect(
+      service.updateGroup(convId, memberId.toString(), {
+        groupName: "Hacked Name",
+      }),
+    ).rejects.toThrow("Only group admins can perform this action");
+  });
+
+  it("prevents removing the group owner", async () => {
+    const { service, conversationModel } = createService();
+    const ownerId = new Types.ObjectId();
+    const adminId = new Types.ObjectId();
+    conversationModel.findById.mockResolvedValue({
+      _id: new Types.ObjectId(convId),
+      isGroup: true,
+      owner: ownerId,
+      admins: [ownerId, adminId],
+      participants: [ownerId, adminId],
+    });
+
+    await expect(
+      service.removeGroupMember(convId, adminId.toString(), ownerId.toString()),
+    ).rejects.toThrow("Cannot remove the group owner");
+  });
 });

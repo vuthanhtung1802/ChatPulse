@@ -84,6 +84,18 @@ export class ChatGateway
     }
   }
 
+  notifyConversationUpdated(conversation: ConversationDocument): void {
+    const room = conversationRoom(conversation._id.toString());
+    for (const participant of conversation.participants) {
+      const populatedId = (participant as unknown as { _id?: unknown })._id;
+      const participantId = String(populatedId ?? participant);
+      this.server.in(userRoom(participantId)).socketsJoin(room);
+      this.server
+        .to(userRoom(participantId))
+        .emit("conversationUpdated", { conversation });
+    }
+  }
+
   removeUserFromConversationRoom(userId: string, conversationId: string): void {
     this.server
       .in(userRoom(userId))

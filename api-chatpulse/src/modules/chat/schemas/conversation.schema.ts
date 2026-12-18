@@ -31,6 +31,18 @@ export class Conversation {
   })
   groupName: string;
 
+  @Prop({
+    type: String,
+    default: "",
+  })
+  groupAvatar: string;
+
+  @Prop({ type: Types.ObjectId, ref: "User", default: null })
+  owner?: Types.ObjectId | null;
+
+  @Prop({ type: [{ type: Types.ObjectId, ref: "User" }], default: [] })
+  admins: Types.ObjectId[];
+
   @Prop({ type: [{ type: Types.ObjectId, ref: "User" }], default: [] })
   hiddenBy: Types.ObjectId[];
 

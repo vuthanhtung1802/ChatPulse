@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Delete,
   Body,
   Param,
@@ -12,6 +13,8 @@ import { ChatService } from "./chat.service";
 import { CurrentUser, JwtAuthGuard } from "../../shared/shared.module";
 import { AuthUser } from "../../shared/interfaces/auth-user.interface";
 import { CreateConversationDto } from "./dto/create-conversation.dto";
+import { UpdateGroupDto } from "./dto/update-group.dto";
+import { AddGroupMembersDto } from "./dto/add-group-members.dto";
 import { PaginationDto } from "../../shared/dto/pagination.dto";
 import { ChatGateway } from "./chat.gateway";
 
@@ -43,6 +46,7 @@ export class ChatController {
       participantIds,
       isGroup,
       groupName,
+      user._id.toString(),
     );
     const conversation = await this.chatService.getConversationById(
       created._id.toString(),
@@ -107,6 +111,67 @@ export class ChatController {
   ) {
     await this.chatService.deleteMessage(messageId, user._id.toString());
     return { success: true };
+  }
+
+  @Patch(":id/group")
+  async updateGroup(
+    @Param("id") id: string,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: UpdateGroupDto,
+  ) {
+    const conversation = await this.chatService.updateGroup(
+      id,
+      user._id.toString(),
+      dto,
+    );
+    this.chatGateway.notifyConversationUpdated(conversation);
+    return { conversation };
+  }
+
+  @Post(":id/members")
+  async addGroupMembers(
+    @Param("id") id: string,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: AddGroupMembersDto,
+  ) {
+    const conversation = await this.chatService.addGroupMembers(
+      id,
+      user._id.toString(),
+      dto.memberIds,
+    );
+    this.chatGateway.notifyConversationUpdated(conversation);
+    return { conversation };
+  }
+
+  @Delete(":id/members/:memberId")
+  async removeGroupMember(
+    @Param("id") id: string,
+    @Param("memberId") memberId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const conversation = await this.chatService.removeGroupMember(
+      id,
+      user._id.toString(),
+      memberId,
+    );
+    this.chatGateway.removeUserFromConversationRoom(memberId, id);
+    this.chatGateway.notifyConversationUpdated(conversation);
+    return { conversation };
+  }
+
+  @Patch(":id/admins/:memberId")
+  async toggleGroupAdmin(
+    @Param("id") id: string,
+    @Param("memberId") memberId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const conversation = await this.chatService.toggleGroupAdmin(
+      id,
+      user._id.toString(),
+      memberId,
+    );
+    this.chatGateway.notifyConversationUpdated(conversation);
+    return { conversation };
   }
 
   @Delete(":id")

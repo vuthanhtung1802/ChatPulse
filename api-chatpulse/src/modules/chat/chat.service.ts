@@ -27,6 +27,7 @@ export class ChatService {
     participantIds: string[],
     isGroup: boolean = false,
     groupName: string = "",
+    creatorId?: string,
   ): Promise<ConversationDocument> {
     const objectIds = participantIds.map((id) => new Types.ObjectId(id));
 
@@ -46,10 +47,17 @@ export class ChatService {
       }
     }
 
+    const ownerObjectId =
+      isGroup && (creatorId || participantIds[0])
+        ? new Types.ObjectId(creatorId || participantIds[0])
+        : null;
+
     const created = new this.conversationModel({
       participants: objectIds,
       isGroup,
       groupName: isGroup ? groupName : "",
+      owner: ownerObjectId,
+      admins: ownerObjectId ? [ownerObjectId] : [],
     });
     return created.save();
   }
@@ -136,9 +144,12 @@ export class ChatService {
     }
 
     if (conversation.isGroup) {
-      // For group conversation: remove user from participants (leave)
+      // For group conversation: remove user from participants & admins (leave)
       conversation.participants = conversation.participants.filter(
         (p) => p.toString() !== userId,
+      );
+      conversation.admins = (conversation.admins || []).filter(
+        (a) => a.toString() !== userId,
       );
 
       if (conversation.participants.length === 0) {
@@ -146,6 +157,18 @@ export class ChatService {
         await this.conversationModel.findByIdAndDelete(convObjectId);
         await this.messageModel.deleteMany({ conversationId: convObjectId });
       } else {
+        if (conversation.owner && conversation.owner.toString() === userId) {
+          const nextOwner =
+            conversation.admins[0] ?? conversation.participants[0];
+          conversation.owner = nextOwner;
+          if (
+            !conversation.admins.some(
+              (a) => a.toString() === nextOwner.toString(),
+            )
+          ) {
+            conversation.admins.push(nextOwner);
+          }
+        }
         await conversation.save();
       }
     } else {
@@ -436,6 +459,134 @@ export class ChatService {
     }
 
     return result.modifiedCount ?? 0;
+  }
+
+  private isGroupAdmin(
+    conversation: ConversationDocument,
+    userId: string,
+  ): boolean {
+    if (conversation.owner && conversation.owner.toString() === userId) {
+      return true;
+    }
+    return (conversation.admins || []).some((a) => a.toString() === userId);
+  }
+
+  private async getGroupOrThrow(
+    conversationId: string,
+  ): Promise<ConversationDocument> {
+    const conversation = await this.conversationModel.findById(conversationId);
+    if (!conversation) {
+      throw new NotFoundException("Conversation not found");
+    }
+    if (!conversation.isGroup) {
+      throw new BadRequestException("This action is only available for groups");
+    }
+    return conversation;
+  }
+
+  async updateGroup(
+    conversationId: string,
+    userId: string,
+    updates: { groupName?: string; groupAvatar?: string },
+  ): Promise<ConversationDocument> {
+    const conversation = await this.getGroupOrThrow(conversationId);
+    if (!this.isGroupAdmin(conversation, userId)) {
+      throw new ForbiddenException("Only group admins can perform this action");
+    }
+
+    if (typeof updates.groupName === "string") {
+      const trimmed = updates.groupName.trim();
+      if (!trimmed) {
+        throw new BadRequestException("Group name cannot be empty");
+      }
+      conversation.groupName = trimmed;
+    }
+    if (typeof updates.groupAvatar === "string") {
+      conversation.groupAvatar = updates.groupAvatar;
+    }
+
+    await conversation.save();
+    return this.getConversationById(conversationId, userId);
+  }
+
+  async addGroupMembers(
+    conversationId: string,
+    userId: string,
+    memberIds: string[],
+  ): Promise<ConversationDocument> {
+    const conversation = await this.getGroupOrThrow(conversationId);
+    if (!this.isGroupAdmin(conversation, userId)) {
+      throw new ForbiddenException("Only group admins can perform this action");
+    }
+
+    const existingIds = new Set(
+      conversation.participants.map((p) => p.toString()),
+    );
+    for (const memberId of memberIds) {
+      if (!existingIds.has(memberId)) {
+        conversation.participants.push(new Types.ObjectId(memberId));
+        existingIds.add(memberId);
+      }
+    }
+
+    await conversation.save();
+    return this.getConversationById(conversationId, userId);
+  }
+
+  async removeGroupMember(
+    conversationId: string,
+    userId: string,
+    targetMemberId: string,
+  ): Promise<ConversationDocument> {
+    const conversation = await this.getGroupOrThrow(conversationId);
+    if (!this.isGroupAdmin(conversation, userId)) {
+      throw new ForbiddenException("Only group admins can perform this action");
+    }
+    if (conversation.owner && conversation.owner.toString() === targetMemberId) {
+      throw new ForbiddenException("Cannot remove the group owner");
+    }
+
+    conversation.participants = conversation.participants.filter(
+      (p) => p.toString() !== targetMemberId,
+    );
+    conversation.admins = (conversation.admins || []).filter(
+      (a) => a.toString() !== targetMemberId,
+    );
+
+    await conversation.save();
+    return this.getConversationById(conversationId, userId);
+  }
+
+  async toggleGroupAdmin(
+    conversationId: string,
+    userId: string,
+    targetMemberId: string,
+  ): Promise<ConversationDocument> {
+    const conversation = await this.getGroupOrThrow(conversationId);
+    if (!conversation.owner || conversation.owner.toString() !== userId) {
+      throw new ForbiddenException("Only the group owner can manage admins");
+    }
+    if (targetMemberId === userId) {
+      throw new BadRequestException("Owner is always an admin");
+    }
+    const isMember = conversation.participants.some(
+      (p) => p.toString() === targetMemberId,
+    );
+    if (!isMember) {
+      throw new NotFoundException("User is not a member of this group");
+    }
+
+    const existingIdx = (conversation.admins || []).findIndex(
+      (a) => a.toString() === targetMemberId,
+    );
+    if (existingIdx >= 0) {
+      conversation.admins.splice(existingIdx, 1);
+    } else {
+      conversation.admins.push(new Types.ObjectId(targetMemberId));
+    }
+
+    await conversation.save();
+    return this.getConversationById(conversationId, userId);
   }
 
   async toggleReaction(
