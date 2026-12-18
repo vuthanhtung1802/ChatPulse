@@ -3,11 +3,16 @@ import { NotificationItem } from "../../types/Notification";
 import { useFriends } from "../friends/FriendsContext";
 import { useAuth } from "../auth/AuthContext";
 import { socketService } from "../chat/services/socket.service";
-import { FriendRequest } from "../../types/Friend";
 import { ApiMessage, ApiUser } from "../../types/Api";
-import { Post } from "../../types/Post";
+import {
+  ApiNotification,
+  notificationService,
+} from "./services/notification.service";
 
-function formatTime(iso: string): string {
+const OBJECT_ID_REGEX = /^[a-f0-9]{24}$/i;
+
+function formatTime(iso?: string): string {
+  if (!iso) return "";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleTimeString([], {
@@ -16,54 +21,95 @@ function formatTime(iso: string): string {
   });
 }
 
+function mapApiNotification(item: ApiNotification): NotificationItem {
+  const actor =
+    item.actor && typeof item.actor === "object"
+      ? (item.actor as ApiUser)
+      : null;
+  const senderId =
+    actor?._id ??
+    actor?.id ??
+    (typeof item.actor === "string" ? item.actor : undefined);
+
+  return {
+    id: item._id,
+    title: item.title,
+    description: item.description,
+    time: formatTime(item.createdAt),
+    type: item.type,
+    unread: !item.isRead,
+    requestId: item.requestId || undefined,
+    senderId,
+    conversationId: item.conversationId || undefined,
+    postId: item.postId || undefined,
+  };
+}
+
 export function useNotificationsState() {
   const { incomingRequests } = useFriends();
   const { currentUser } = useAuth();
-  const [localNotifications, setLocalNotifications] = useState<
+  const [persistedNotifications, setPersistedNotifications] = useState<
+    NotificationItem[]
+  >([]);
+  const [transientNotifications, setTransientNotifications] = useState<
     NotificationItem[]
   >([]);
   const [dismissedIds, setDismissedIds] = useState<Record<string, boolean>>({});
   const [notificationToast, setNotificationToast] =
     useState<NotificationItem | null>(null);
-  const messageIdsRef = useRef(new Set<string>());
+  const seenIdsRef = useRef(new Set<string>());
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = (notification: NotificationItem) => {
+    setNotificationToast(notification);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(
+      () => setNotificationToast(null),
+      5000,
+    );
+  };
+
+  useEffect(() => {
+    if (!currentUser) return;
+    let cancelled = false;
+
+    async function loadNotifications() {
+      try {
+        const res = await notificationService.getNotifications(1, 50);
+        if (cancelled) return;
+        const mapped = res.notifications.map(mapApiNotification);
+        mapped.forEach((n) => seenIdsRef.current.add(n.id));
+        setPersistedNotifications(mapped);
+      } catch (error) {
+        console.error("Failed to load notifications", error);
+      }
+    }
+
+    void loadNotifications();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser]);
 
   useEffect(() => {
     if (!currentUser) return;
 
-    const handleAccepted = ({ request }: { request: FriendRequest }) => {
-      const myId = currentUser.id;
-      if (
-        typeof request.requester === "object" &&
-        request.requester._id !== myId
-      ) {
+    const handleNotificationReceived = ({
+      notification,
+    }: {
+      notification: ApiNotification;
+    }) => {
+      if (!notification?._id || seenIdsRef.current.has(notification._id)) {
         return;
       }
-      const acceptor =
-        typeof request.addressee === "object" ? request.addressee : null;
-
-      setLocalNotifications((prev) => {
-        const id = `accepted-${request._id}`;
-        if (prev.some((n) => n.id === id)) return prev;
-        return [
-          {
-            id,
-            title: "Lời mời được chấp nhận",
-            description: `${acceptor?.name ?? "Ai đó"} đã chấp nhận lời mời kết bạn của bạn.`,
-            time: new Date().toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            }),
-            type: "friend" as const,
-            unread: true,
-            senderId:
-              typeof request.addressee === "object"
-                ? request.addressee._id
-                : undefined,
-          },
-          ...prev,
-        ];
-      });
+      seenIdsRef.current.add(notification._id);
+      const item = mapApiNotification(notification);
+      setPersistedNotifications((prev) =>
+        prev.some((existing) => existing.id === item.id)
+          ? prev
+          : [item, ...prev],
+      );
+      showToast(item);
     };
 
     const handleMessageReceived = (message: ApiMessage) => {
@@ -71,16 +117,17 @@ export function useNotificationsState() {
         typeof message.sender === "object" ? (message.sender as ApiUser) : null;
       const senderId = sender?._id ?? sender?.id ?? String(message.sender);
       const conversationId = message.conversationId?.toString();
+      const dedupeId = `message-${message._id}`;
 
       if (
         senderId === currentUser.id ||
         !conversationId ||
-        messageIdsRef.current.has(message._id)
+        seenIdsRef.current.has(dedupeId)
       ) {
         return;
       }
 
-      messageIdsRef.current.add(message._id);
+      seenIdsRef.current.add(dedupeId);
       const senderName = sender?.name || "Someone";
       const messageText = message.content?.trim();
       const attachmentLabel =
@@ -90,7 +137,7 @@ export function useNotificationsState() {
             ? "sent you a video"
             : "sent you a message";
       const notification: NotificationItem = {
-        id: `message-${message._id}`,
+        id: dedupeId,
         title: `New message from ${senderName}`,
         description: messageText
           ? messageText.length > 90
@@ -104,72 +151,24 @@ export function useNotificationsState() {
         conversationId,
       };
 
-      setLocalNotifications((previous) => [notification, ...previous]);
-      setNotificationToast(notification);
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-      toastTimerRef.current = setTimeout(
-        () => setNotificationToast(null),
-        5000,
-      );
+      setTransientNotifications((previous) => [notification, ...previous]);
+      showToast(notification);
     };
 
-    const handleFriendPostCreated = ({ post }: { post: Post }) => {
-      const authorId = post.author?._id;
-      const dedupeId = `post-${post._id}`;
-      if (
-        !post._id ||
-        !authorId ||
-        authorId === currentUser.id ||
-        messageIdsRef.current.has(dedupeId)
-      ) {
-        return;
-      }
-
-      messageIdsRef.current.add(dedupeId);
-      const authorName = post.author.name || "A friend";
-      const content = post.content?.trim();
-      const description = content
-        ? content.length > 90
-          ? `${content.slice(0, 90)}…`
-          : content
-        : post.images?.length
-          ? `Shared ${post.images.length} new photo${post.images.length > 1 ? "s" : ""}.`
-          : "Shared a new post.";
-      const notification: NotificationItem = {
-        id: dedupeId,
-        title: `${authorName} shared a new post`,
-        description,
-        time: formatTime(post.createdAt),
-        type: "post",
-        unread: true,
-        senderId: authorId,
-        postId: post._id,
-      };
-
-      setLocalNotifications((previous) => [notification, ...previous]);
-      setNotificationToast(notification);
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-      toastTimerRef.current = setTimeout(
-        () => setNotificationToast(null),
-        5000,
-      );
-    };
-
-    socketService.on("friendRequestAccepted", handleAccepted);
+    socketService.on("notificationReceived", handleNotificationReceived);
     socketService.on("messageReceived", handleMessageReceived);
-    socketService.on("friendPostCreated", handleFriendPostCreated);
     return () => {
-      socketService.off("friendRequestAccepted", handleAccepted);
+      socketService.off("notificationReceived", handleNotificationReceived);
       socketService.off("messageReceived", handleMessageReceived);
-      socketService.off("friendPostCreated", handleFriendPostCreated);
     };
   }, [currentUser]);
 
   useEffect(() => {
     if (currentUser) return;
-    setLocalNotifications([]);
+    setPersistedNotifications([]);
+    setTransientNotifications([]);
     setNotificationToast(null);
-    messageIdsRef.current.clear();
+    seenIdsRef.current.clear();
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
   }, [currentUser]);
 
@@ -180,8 +179,14 @@ export function useNotificationsState() {
     [],
   );
 
+  // Pending friend requests not already represented by a persisted notification
+  const persistedRequestIds = new Set(
+    persistedNotifications.map((n) => n.requestId).filter(Boolean),
+  );
   const friendNotifications: NotificationItem[] = incomingRequests
-    .filter((req) => !dismissedIds[req._id])
+    .filter(
+      (req) => !dismissedIds[req._id] && !persistedRequestIds.has(req._id),
+    )
     .map((req) => {
       const sender = typeof req.requester === "object" ? req.requester : null;
       return {
@@ -196,26 +201,62 @@ export function useNotificationsState() {
       };
     });
 
-  const notifications = [...friendNotifications, ...localNotifications];
+  const notifications = [
+    ...friendNotifications,
+    ...transientNotifications,
+    ...persistedNotifications,
+  ];
 
   const markNotificationsAsRead = () => {
-    setLocalNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+    setTransientNotifications((prev) =>
+      prev.map((n) => ({ ...n, unread: false })),
+    );
+    setPersistedNotifications((prev) =>
+      prev.map((n) => ({ ...n, unread: false })),
+    );
+    void notificationService.markAllAsRead().catch((err) => {
+      console.error("Failed to mark all notifications as read", err);
+    });
   };
 
   const removeNotification = (id: string) => {
     setDismissedIds((prev) => ({ ...prev, [id]: true }));
-    setLocalNotifications((prev) => prev.filter((item) => item.id !== id));
+    setTransientNotifications((prev) => prev.filter((item) => item.id !== id));
+    const isPersisted = persistedNotifications.some((item) => item.id === id);
+    if (isPersisted) {
+      setPersistedNotifications((prev) =>
+        prev.filter((item) => item.id !== id),
+      );
+      if (OBJECT_ID_REGEX.test(id)) {
+        void notificationService.remove(id).catch((err) => {
+          console.error("Failed to delete notification", err);
+        });
+      }
+    }
   };
 
   const markNotificationAsRead = (id: string) => {
-    setLocalNotifications((prev) =>
+    setTransientNotifications((prev) =>
       prev.map((item) => (item.id === id ? { ...item, unread: false } : item)),
     );
+    const isPersisted = persistedNotifications.some((item) => item.id === id);
+    if (isPersisted) {
+      setPersistedNotifications((prev) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, unread: false } : item,
+        ),
+      );
+      if (OBJECT_ID_REGEX.test(id)) {
+        void notificationService.markAsRead(id).catch((err) => {
+          console.error("Failed to mark notification as read", err);
+        });
+      }
+    }
   };
 
   return {
     notifications,
-    setNotifications: setLocalNotifications,
+    setNotifications: setPersistedNotifications,
     markNotificationsAsRead,
     removeNotification,
     markNotificationAsRead,

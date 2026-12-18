@@ -20,6 +20,7 @@ export type SocketEvent =
   | "friendRequestDeclined"
   | "friendRemoved"
   | "friendPostCreated"
+  | "notificationReceived"
   | "connect"
   | "disconnect";
 

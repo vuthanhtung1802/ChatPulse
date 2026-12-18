@@ -63,7 +63,7 @@ export function useChatState(currentUser: User | null) {
       setConversations((prev) =>
         prev.map((conv) =>
           conv.id === conversationId
-            ? { ...conv, lastMessageUnread: false }
+            ? { ...conv, lastMessageUnread: false, unreadCount: 0 }
             : conv,
         ),
       );
@@ -138,6 +138,7 @@ export function useChatState(currentUser: User | null) {
               lastMessageText: text,
               lastMessageTime: timestamp,
               lastMessageUnread: unread,
+              unreadCount: unread ? (conv.unreadCount ?? 0) + 1 : 0,
             }
           : conv,
       ),

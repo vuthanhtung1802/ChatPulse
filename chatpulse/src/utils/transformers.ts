@@ -69,6 +69,7 @@ export function transformConversation(
   const lastMessageTime = formatMessageTime(
     conversation.lastMessage?.createdAt,
   );
+  const unreadCount = conversation.unreadCount ?? 0;
 
   if (conversation.isGroup) {
     const groupName = conversation.groupName || "Nhóm chat";
@@ -79,7 +80,8 @@ export function transformConversation(
       participantStatus: "online",
       lastMessageText,
       lastMessageTime,
-      lastMessageUnread: false,
+      lastMessageUnread: unreadCount > 0,
+      unreadCount,
       isGroup: true,
       groupInitials: groupName.substring(0, 2).toUpperCase(),
     };
@@ -100,7 +102,8 @@ export function transformConversation(
     participantStatus: participant.status || "offline",
     lastMessageText,
     lastMessageTime,
-    lastMessageUnread: false,
+    lastMessageUnread: unreadCount > 0,
+    unreadCount,
   };
 }
 

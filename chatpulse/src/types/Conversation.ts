@@ -7,6 +7,7 @@ export interface Conversation {
   lastMessageText: string;
   lastMessageTime: string;
   lastMessageUnread: boolean;
+  unreadCount?: number;
   isGroup?: boolean;
   groupInitials?: string;
 }

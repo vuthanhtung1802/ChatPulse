@@ -123,7 +123,11 @@ export const ConversationList: React.FC<ConversationListProps> = ({
                       </p>
 
                       {hasUnread && (
-                        <span className="w-2.5 h-2.5 rounded-full bg-error animate-pulse shrink-0 ml-1" />
+                        <span className="min-w-5 h-5 px-1.5 rounded-full bg-error text-on-error text-[10px] font-bold flex items-center justify-center shrink-0 ml-1">
+                          {(conv.unreadCount ?? 1) > 99
+                            ? "99+"
+                            : (conv.unreadCount ?? 1)}
+                        </span>
                       )}
                     </div>
                   </div>

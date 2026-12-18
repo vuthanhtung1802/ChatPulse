@@ -48,4 +48,5 @@ export interface ApiConversation {
   isGroup?: boolean;
   groupName?: string;
   lastMessage?: ApiMessage;
+  unreadCount?: number;
 }
