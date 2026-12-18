@@ -33,29 +33,33 @@ Các trang `/`, `/saved`, `/messages`, `/notifications`, `/profile` yêu cầu �
 ### Đăng nhập
 
 1. `POST /api/auth/register` kiểm tra email, hash mật khẩu bằng bcrypt và tạo user.
-2. `POST /api/auth/login` kiểm tra mật khẩu, trả `accessToken`, `refreshToken`, `user`.
-3. Client lưu token trong `sessionStorage` với key `chatpulse_accessToken` và `chatpulse_refreshToken`.
-4. Axios interceptor tự thêm `Authorization: Bearer <accessToken>`.
+2. `POST /api/auth/login` kiểm tra mật khẩu, trả `accessToken`, `user` và set `httpOnly` cookie `chatpulse_refresh_token` (`SameSite=Lax`, `Path=/api/auth`, `Secure` ở production).
+3. `POST /api/auth/google` xác thực Google ID token qua Google Auth Library, liên kết hoặc tạo user (`authProvider: "google" | "both"`), trả `accessToken`, `user` và set `httpOnly` cookie `chatpulse_refresh_token`.
+4. Client lưu `accessToken` trong `sessionStorage` với key `chatpulse_accessToken` và gửi request với `withCredentials: true`.
+5. Axios interceptor tự thêm `Authorization: Bearer <accessToken>`.
 
 ### Refresh token
 
 ```text
 Request → 401
    ├── đang refresh → vào hàng chờ
-   └── chưa refresh → POST /api/auth/refresh
-          ├── thành công: lưu token mới, chạy lại request và hàng chờ
-          └── thất bại: xóa token, phát auth-unauthorized
+   └── chưa refresh → POST /api/auth/refresh (kèm httpOnly cookie)
+          ├── thành công: nhận accessToken mới + xoay vòng cookie, chạy lại request và hàng chờ
+          └── thất bại: xóa accessToken, phát auth-unauthorized
 ```
 
-Refresh token dùng secret riêng. Backend lưu bcrypt hash của token và xoay vòng cả hai token khi refresh. `POST /api/auth/logout` xóa refresh token đã lưu và đặt user `offline`.
+Refresh token dùng secret riêng. Backend lưu bcrypt hash của token và xoay vòng cả hai token khi refresh; nếu refresh token không khớp, backend thu hồi toàn bộ refresh token của user. `POST /api/auth/logout` xóa refresh token đã lưu, xóa cookie `chatpulse_refresh_token` và đặt user `offline`.
 
-| Method | Endpoint             | Chức năng         |
-| ------ | -------------------- | ----------------- |
-| POST   | `/api/auth/register` | Đăng ký           |
-| POST   | `/api/auth/login`    | Đăng nhập         |
-| POST   | `/api/auth/refresh`  | Xoay vòng token   |
-| POST   | `/api/auth/logout`   | Đăng xuất         |
-| GET    | `/api/auth/me`       | Lấy user hiện tại |
+API áp dụng `helmet` và `@nestjs/throttler` (mặc định 100 req/phút; giới hạn chặt 10 req/phút cho `/auth/register`, `/auth/login`, `/auth/google`, `/auth/refresh`; bỏ qua throttle cho `GET /api/health`).
+
+| Method | Endpoint             | Chức năng             |
+| ------ | -------------------- | --------------------- |
+| POST   | `/api/auth/register` | Đăng ký               |
+| POST   | `/api/auth/login`    | Đăng nhập             |
+| POST   | `/api/auth/google`   | Đăng nhập bằng Google |
+| POST   | `/api/auth/refresh`  | Xoay vòng token       |
+| POST   | `/api/auth/logout`   | Đăng xuất             |
+| GET    | `/api/auth/me`       | Lấy user hiện tại     |
 
 ## 3. Socket và presence
 
@@ -225,6 +229,5 @@ Comment: post, author, content
 - Unread count và notifications chưa lưu bền vững.
 - Chưa có tìm kiếm message phía server và chặn user.
 - Group chưa có owner/admin và quản lý thành viên.
-- Refresh token nằm trong `sessionStorage`, chưa dùng httpOnly cookie.
 - REST và Socket.IO chỉ chấp nhận các origin trong `CORS_ORIGINS` (phân tách
   bằng dấu phẩy). Mặc định local là `http://localhost:3000`.
