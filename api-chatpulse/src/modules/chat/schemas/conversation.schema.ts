@@ -33,6 +33,17 @@ export class Conversation {
 
   @Prop({ type: [{ type: Types.ObjectId, ref: "User" }], default: [] })
   hiddenBy: Types.ObjectId[];
+
+  @Prop({
+    type: [
+      {
+        user: { type: Types.ObjectId, ref: "User", required: true },
+        lastReadAt: { type: Date, required: true },
+      },
+    ],
+    default: [],
+  })
+  readCursors: Array<{ user: Types.ObjectId; lastReadAt: Date }>;
 }
 
 export const ConversationSchema = SchemaFactory.createForClass(Conversation);

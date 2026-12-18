@@ -55,8 +55,11 @@ export class ChatController {
 
   @Get()
   async getConversations(@CurrentUser() user: AuthUser) {
-    const conversations = await this.chatService.getConversationsForUser(
-      user._id.toString(),
+    const userId = user._id.toString();
+    const docs = await this.chatService.getConversationsForUser(userId);
+    const conversations = await this.chatService.attachUnreadCounts(
+      docs,
+      userId,
     );
     return { conversations };
   }
@@ -83,11 +86,18 @@ export class ChatController {
     @Param("id") id: string,
     @CurrentUser() user: AuthUser,
   ) {
-    const conversation = await this.chatService.getConversationById(
-      id,
-      user._id.toString(),
+    const userId = user._id.toString();
+    const doc = await this.chatService.getConversationById(id, userId);
+    const unreadCount = await this.chatService.getUnreadCountForConversation(
+      doc,
+      userId,
     );
-    return { conversation };
+    return {
+      conversation: {
+        ...doc.toObject(),
+        unreadCount,
+      },
+    };
   }
 
   @Delete("messages/:messageId")

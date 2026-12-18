@@ -226,8 +226,9 @@ export class ChatService {
     });
     const savedMessage = await message.save();
 
-    // Update lastMessage on conversation
+    // Update lastMessage and sender read cursor on conversation
     conversation.lastMessage = savedMessage._id as Types.ObjectId;
+    this.upsertReadCursor(conversation, senderId, new Date());
     await conversation.save();
 
     await savedMessage.populate({
@@ -324,6 +325,66 @@ export class ChatService {
     return true;
   }
 
+  private upsertReadCursor(
+    conversation: Pick<ConversationDocument, "readCursors">,
+    userId: string,
+    timestamp: Date,
+  ): void {
+    if (!conversation.readCursors) {
+      conversation.readCursors = [];
+    }
+    const existing = conversation.readCursors.find(
+      (cursor) => cursor.user.toString() === userId,
+    );
+    if (existing) {
+      existing.lastReadAt = timestamp;
+    } else {
+      conversation.readCursors.push({
+        user: new Types.ObjectId(userId),
+        lastReadAt: timestamp,
+      });
+    }
+  }
+
+  async getUnreadCountForConversation(
+    conversation: Pick<ConversationDocument, "_id" | "readCursors">,
+    userId: string,
+  ): Promise<number> {
+    const userObjectId = new Types.ObjectId(userId);
+    const cursor = (conversation.readCursors || []).find(
+      (entry) => entry.user.toString() === userId,
+    );
+
+    const filter: Record<string, unknown> = {
+      conversationId: conversation._id,
+      sender: { $ne: userObjectId },
+      deletedBy: { $ne: userObjectId },
+    };
+    if (cursor?.lastReadAt) {
+      filter.createdAt = { $gt: cursor.lastReadAt };
+    }
+
+    return this.messageModel.countDocuments(filter).exec();
+  }
+
+  async attachUnreadCounts(
+    conversations: ConversationDocument[],
+    userId: string,
+  ): Promise<Array<Record<string, unknown>>> {
+    return Promise.all(
+      conversations.map(async (conv) => {
+        const unreadCount = await this.getUnreadCountForConversation(
+          conv,
+          userId,
+        );
+        return {
+          ...conv.toObject(),
+          unreadCount,
+        };
+      }),
+    );
+  }
+
   async markMessagesRead(
     conversationId: string,
     userId: string,
@@ -345,6 +406,15 @@ export class ChatService {
         { $set: { status: "read" } },
       )
       .exec();
+
+    const conversation = await this.conversationModel
+      .findById(convObjectId)
+      .exec();
+    if (conversation) {
+      this.upsertReadCursor(conversation, userId, new Date());
+      await conversation.save();
+    }
+
     return result.modifiedCount ?? 0;
   }
 

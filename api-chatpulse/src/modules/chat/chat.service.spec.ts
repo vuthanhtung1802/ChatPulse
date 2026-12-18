@@ -1,0 +1,83 @@
+import { Types } from "mongoose";
+import { ChatService } from "./chat.service";
+
+describe("ChatService unread counts & readCursors", () => {
+  const userId = new Types.ObjectId().toString();
+  const convId = new Types.ObjectId().toString();
+
+  function createService() {
+    const conversationModel = {
+      findOne: jest.fn(),
+      findById: jest.fn(),
+      updateOne: jest.fn(),
+    };
+    const messageModel = {
+      updateMany: jest.fn(),
+      countDocuments: jest.fn(),
+    };
+    const service = new ChatService(
+      conversationModel as never,
+      messageModel as never,
+    );
+    return { service, conversationModel, messageModel };
+  }
+
+  it("updates user readCursor on conversation when markMessagesRead is called", async () => {
+    const { service, conversationModel, messageModel } = createService();
+
+    conversationModel.findOne.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue({ _id: convId }),
+      }),
+    });
+    messageModel.updateMany.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ modifiedCount: 2 }),
+    });
+    const saveMock = jest.fn().mockResolvedValue(undefined);
+    const convDoc = {
+      _id: new Types.ObjectId(convId),
+      readCursors: [] as Array<{ user: Types.ObjectId; lastReadAt: Date }>,
+      save: saveMock,
+    };
+    conversationModel.findById.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(convDoc),
+    });
+
+    const modified = await service.markMessagesRead(convId, userId);
+
+    expect(modified).toBe(2);
+    expect(convDoc.readCursors).toHaveLength(1);
+    expect(convDoc.readCursors[0].user.toString()).toBe(userId);
+    expect(convDoc.readCursors[0].lastReadAt).toBeInstanceOf(Date);
+    expect(saveMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("computes unreadCount using user's lastReadAt cursor", async () => {
+    const { service, messageModel } = createService();
+    const lastReadAt = new Date("2026-12-18T10:00:00.000Z");
+
+    messageModel.countDocuments.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(3),
+    });
+
+    const conv = {
+      _id: new Types.ObjectId(convId),
+      readCursors: [{ user: new Types.ObjectId(userId), lastReadAt }],
+    };
+
+    const count = await service.getUnreadCountForConversation(
+      conv as never,
+      userId,
+    );
+
+    expect(count).toBe(3);
+    expect(messageModel.countDocuments).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conversationId: conv._id,
+        sender: { $ne: new Types.ObjectId(userId) },
+        deletedBy: { $ne: new Types.ObjectId(userId) },
+        createdAt: { $gt: lastReadAt },
+      }),
+    );
+  });
+});
