@@ -10,6 +10,7 @@ import { CloudinaryModule } from "../cloudinary/cloudinary.module";
 import { SharedModule } from "../../shared/shared.module";
 import { FriendsModule } from "../friends/friends.module";
 import { ChatModule } from "../chat/chat.module";
+import { NotificationsModule } from "../notifications/notifications.module";
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { ChatModule } from "../chat/chat.module";
     SharedModule,
     FriendsModule,
     ChatModule,
+    NotificationsModule,
   ],
   controllers: [PostsController, CommentsController],
   providers: [PostsService, CommentsService],

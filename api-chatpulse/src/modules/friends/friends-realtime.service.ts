@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
 import { Server } from "socket.io";
 import {
   SocketAck,
@@ -7,10 +7,14 @@ import {
 } from "../chat/chat-realtime.types";
 import { FriendRequestDocument } from "./schemas/friend-request.schema";
 import { FriendsService } from "./friends.service";
+import { NotificationsService } from "../notifications/notifications.service";
 
 @Injectable()
 export class FriendsRealtimeService {
-  constructor(private readonly friendsService: FriendsService) {}
+  constructor(
+    private readonly friendsService: FriendsService,
+    @Optional() private readonly notificationsService?: NotificationsService,
+  ) {}
 
   async sendRequest(
     server: Server,
@@ -32,6 +36,32 @@ export class FriendsRealtimeService {
           : "friendRequestReceived";
 
       server.to(userRoom(targetUserId)).emit(event, { request: populated });
+
+      if (this.notificationsService) {
+        const requesterName =
+          (populated.requester as unknown as { name?: string })?.name ||
+          "Someone";
+        const notification = await this.notificationsService.create({
+          recipientId: targetUserId,
+          actorId: userId,
+          type: "friend",
+          title:
+            populated.status === "accepted"
+              ? "Friend request accepted"
+              : "New friend request",
+          description:
+            populated.status === "accepted"
+              ? `${requesterName} accepted your friend request.`
+              : `${requesterName} sent you a friend request.`,
+          requestId: populated._id.toString(),
+        });
+        if (notification) {
+          server
+            .to(userRoom(targetUserId))
+            .emit("notificationReceived", { notification });
+        }
+      }
+
       acknowledge?.({ ok: true, data: populated });
     } catch (error) {
       acknowledge?.({ ok: false, error: getErrorMessage(error) });
@@ -52,9 +82,30 @@ export class FriendsRealtimeService {
       const populated = await this.friendsService.findRequestById(
         request._id.toString(),
       );
+      const requesterId = request.requester.toString();
       server
-        .to(userRoom(request.requester.toString()))
+        .to(userRoom(requesterId))
         .emit("friendRequestAccepted", { request: populated });
+
+      if (this.notificationsService) {
+        const addresseeName =
+          (populated.addressee as unknown as { name?: string })?.name ||
+          "Someone";
+        const notification = await this.notificationsService.create({
+          recipientId: requesterId,
+          actorId: userId,
+          type: "friend",
+          title: "Friend request accepted",
+          description: `${addresseeName} accepted your friend request.`,
+          requestId: populated._id.toString(),
+        });
+        if (notification) {
+          server
+            .to(userRoom(requesterId))
+            .emit("notificationReceived", { notification });
+        }
+      }
+
       acknowledge?.({ ok: true, data: populated });
     } catch (error) {
       acknowledge?.({ ok: false, error: getErrorMessage(error) });

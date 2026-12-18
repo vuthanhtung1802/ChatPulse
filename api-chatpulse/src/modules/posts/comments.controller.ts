@@ -10,6 +10,9 @@ import {
   BadRequestException,
 } from "@nestjs/common";
 import { CommentsService } from "./comments.service";
+import { PostsService } from "./posts.service";
+import { NotificationsService } from "../notifications/notifications.service";
+import { ChatGateway } from "../chat/chat.gateway";
 import { CurrentUser, JwtAuthGuard } from "../../shared/shared.module";
 import { AuthUser } from "../../shared/interfaces/auth-user.interface";
 import { PaginationDto } from "../../shared/dto/pagination.dto";
@@ -17,7 +20,12 @@ import { PaginationDto } from "../../shared/dto/pagination.dto";
 @Controller("posts")
 @UseGuards(JwtAuthGuard)
 export class CommentsController {
-  constructor(private readonly commentsService: CommentsService) {}
+  constructor(
+    private readonly commentsService: CommentsService,
+    private readonly postsService: PostsService,
+    private readonly notificationsService: NotificationsService,
+    private readonly chatGateway: ChatGateway,
+  ) {}
 
   @Post(":id/comments")
   async create(
@@ -28,11 +36,33 @@ export class CommentsController {
     if (!content || !content.trim()) {
       throw new BadRequestException("Content is required");
     }
-    const comment = await this.commentsService.create(
-      postId,
-      user._id.toString(),
-      content,
-    );
+    const userId = user._id.toString();
+    const comment = await this.commentsService.create(postId, userId, content);
+
+    try {
+      const post = await this.postsService.findById(postId);
+      const authorId =
+        (post.author as unknown as { _id?: { toString(): string } })?._id?.toString() ??
+        String(post.author);
+      if (authorId && authorId !== userId) {
+        const trimmed = content.trim();
+        const notification = await this.notificationsService.create({
+          recipientId: authorId,
+          actorId: userId,
+          type: "comment",
+          title: `${user.name} commented on your post`,
+          description:
+            trimmed.length > 90 ? `${trimmed.slice(0, 90)}…` : trimmed,
+          postId,
+        });
+        if (notification) {
+          this.chatGateway.notifyNotification(authorId, notification);
+        }
+      }
+    } catch {
+      // Do not fail comment creation if notification lookup fails
+    }
+
     return { comment };
   }
 

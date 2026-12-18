@@ -20,6 +20,7 @@ import { PaginationDto } from "../../shared/dto/pagination.dto";
 import type { Express } from "express";
 import { FriendsService } from "../friends/friends.service";
 import { ChatGateway } from "../chat/chat.gateway";
+import { NotificationsService } from "../notifications/notifications.service";
 
 @Controller("posts")
 @UseGuards(JwtAuthGuard)
@@ -28,6 +29,7 @@ export class PostsController {
     private readonly postsService: PostsService,
     private readonly friendsService: FriendsService,
     private readonly chatGateway: ChatGateway,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   @Post()
@@ -40,10 +42,35 @@ export class PostsController {
       createPostDto,
     );
     const friends = await this.friendsService.getFriends(user._id.toString());
-    this.chatGateway.notifyFriendsOfPost(
-      friends.map((friend) => friend._id.toString()),
-      post,
+    const friendIds = friends.map((friend) => friend._id.toString());
+    this.chatGateway.notifyFriendsOfPost(friendIds, post);
+
+    const trimmed = post.content?.trim();
+    const description = trimmed
+      ? trimmed.length > 90
+        ? `${trimmed.slice(0, 90)}…`
+        : trimmed
+      : post.images?.length
+        ? `Shared ${post.images.length} new photo${post.images.length > 1 ? "s" : ""}.`
+        : "Shared a new post.";
+
+    const created = await this.notificationsService.createMany(
+      friendIds.map((friendId) => ({
+        recipientId: friendId,
+        actorId: user._id.toString(),
+        type: "post" as const,
+        title: `${user.name} shared a new post`,
+        description,
+        postId: post._id.toString(),
+      })),
     );
+    for (const notification of created) {
+      this.chatGateway.notifyNotification(
+        notification.recipient.toString(),
+        notification,
+      );
+    }
+
     return { post };
   }
 
@@ -129,10 +156,32 @@ export class PostsController {
 
   @Post(":id/like")
   async toggleLike(@Param("id") id: string, @CurrentUser() user: AuthUser) {
-    const post = await this.postsService.toggleLike(id, user._id.toString());
     const userId = user._id.toString();
+    const post = await this.postsService.toggleLike(id, userId);
     const postView = this.postsService.toPostView(post, userId);
     await this.postsService.attachCommentsCount([postView]);
+
+    if (postView.likedByMe) {
+      const authorId =
+        (post.author as unknown as { _id?: { toString(): string } })?._id?.toString() ??
+        String(post.author);
+      if (authorId && authorId !== userId) {
+        const notification = await this.notificationsService.create({
+          recipientId: authorId,
+          actorId: userId,
+          type: "like",
+          title: `${user.name} liked your post`,
+          description: post.content?.trim()
+            ? post.content.trim().slice(0, 90)
+            : "Liked your post.",
+          postId: post._id.toString(),
+        });
+        if (notification) {
+          this.chatGateway.notifyNotification(authorId, notification);
+        }
+      }
+    }
+
     return { post: postView };
   }
 

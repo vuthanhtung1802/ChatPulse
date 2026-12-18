@@ -66,6 +66,12 @@ export class ChatGateway
     }
   }
 
+  notifyNotification(recipientId: string, notification: unknown): void {
+    this.server
+      .to(userRoom(recipientId))
+      .emit("notificationReceived", { notification });
+  }
+
   notifyConversationCreated(conversation: ConversationDocument): void {
     const room = conversationRoom(conversation._id.toString());
     for (const participant of conversation.participants) {

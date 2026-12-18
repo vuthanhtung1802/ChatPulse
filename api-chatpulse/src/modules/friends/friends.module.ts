@@ -7,6 +7,7 @@ import {
   FriendRequestSchema,
 } from "./schemas/friend-request.schema";
 import { UsersModule } from "../users/users.module";
+import { NotificationsModule } from "../notifications/notifications.module";
 import { FriendsRealtimeService } from "./friends-realtime.service";
 
 @Module({
@@ -15,6 +16,7 @@ import { FriendsRealtimeService } from "./friends-realtime.service";
       { name: FriendRequest.name, schema: FriendRequestSchema },
     ]),
     UsersModule,
+    NotificationsModule,
   ],
   controllers: [FriendsController],
   providers: [FriendsService, FriendsRealtimeService],
