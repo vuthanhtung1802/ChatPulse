@@ -344,4 +344,162 @@ export class ChatGateway
       acknowledge,
     );
   }
+
+  // ---------- WebRTC Call Signaling ----------
+
+  private async assertCanSignalCall(
+    conversationId: string,
+    callerId: string,
+    targetUserId: string,
+  ): Promise<void> {
+    const isParticipant = await this.chatService.hasParticipant(
+      conversationId,
+      callerId,
+    );
+    if (!isParticipant) {
+      throw new WsException("You are not a participant of this conversation");
+    }
+    if (
+      typeof this.usersService.isBlockedBetween === "function" &&
+      (await this.usersService.isBlockedBetween(callerId, targetUserId))
+    ) {
+      throw new WsException("Cannot call this user");
+    }
+  }
+
+  @SubscribeMessage("call:initiate")
+  async handleCallInitiate(
+    @ConnectedSocket() client: Socket,
+    @MessageBody()
+    payload: {
+      targetUserId: string;
+      conversationId: string;
+      callType: "voice" | "video";
+      callerName?: string;
+      callerAvatar?: string;
+    },
+  ): Promise<void> {
+    const fromUserId = client.data.userId as string;
+    await this.assertCanSignalCall(
+      payload.conversationId,
+      fromUserId,
+      payload.targetUserId,
+    );
+    this.server.to(userRoom(payload.targetUserId)).emit("call:incoming", {
+      fromUserId,
+      conversationId: payload.conversationId,
+      callType: payload.callType,
+      callerName: payload.callerName || "",
+      callerAvatar: payload.callerAvatar || "",
+    });
+  }
+
+  @SubscribeMessage("call:accept")
+  async handleCallAccept(
+    @ConnectedSocket() client: Socket,
+    @MessageBody()
+    payload: { targetUserId: string; conversationId: string },
+  ): Promise<void> {
+    const fromUserId = client.data.userId as string;
+    await this.assertCanSignalCall(
+      payload.conversationId,
+      fromUserId,
+      payload.targetUserId,
+    );
+    this.server.to(userRoom(payload.targetUserId)).emit("call:accepted", {
+      fromUserId,
+      conversationId: payload.conversationId,
+    });
+  }
+
+  @SubscribeMessage("call:reject")
+  handleCallReject(
+    @ConnectedSocket() client: Socket,
+    @MessageBody()
+    payload: { targetUserId: string; conversationId: string; reason?: string },
+  ): void {
+    const fromUserId = client.data.userId as string;
+    this.server.to(userRoom(payload.targetUserId)).emit("call:rejected", {
+      fromUserId,
+      conversationId: payload.conversationId,
+      reason: payload.reason || "declined",
+    });
+  }
+
+  @SubscribeMessage("call:end")
+  handleCallEnd(
+    @ConnectedSocket() client: Socket,
+    @MessageBody()
+    payload: { targetUserId: string; conversationId: string },
+  ): void {
+    const fromUserId = client.data.userId as string;
+    this.server.to(userRoom(payload.targetUserId)).emit("call:ended", {
+      fromUserId,
+      conversationId: payload.conversationId,
+    });
+  }
+
+  @SubscribeMessage("call:offer")
+  async handleCallOffer(
+    @ConnectedSocket() client: Socket,
+    @MessageBody()
+    payload: {
+      targetUserId: string;
+      conversationId: string;
+      sdp: unknown;
+    },
+  ): Promise<void> {
+    const fromUserId = client.data.userId as string;
+    await this.assertCanSignalCall(
+      payload.conversationId,
+      fromUserId,
+      payload.targetUserId,
+    );
+    this.server.to(userRoom(payload.targetUserId)).emit("call:offer", {
+      fromUserId,
+      conversationId: payload.conversationId,
+      sdp: payload.sdp,
+    });
+  }
+
+  @SubscribeMessage("call:answer")
+  async handleCallAnswer(
+    @ConnectedSocket() client: Socket,
+    @MessageBody()
+    payload: {
+      targetUserId: string;
+      conversationId: string;
+      sdp: unknown;
+    },
+  ): Promise<void> {
+    const fromUserId = client.data.userId as string;
+    await this.assertCanSignalCall(
+      payload.conversationId,
+      fromUserId,
+      payload.targetUserId,
+    );
+    this.server.to(userRoom(payload.targetUserId)).emit("call:answer", {
+      fromUserId,
+      conversationId: payload.conversationId,
+      sdp: payload.sdp,
+    });
+  }
+
+  @SubscribeMessage("call:ice-candidate")
+  handleCallIceCandidate(
+    @ConnectedSocket() client: Socket,
+    @MessageBody()
+    payload: {
+      targetUserId: string;
+      conversationId: string;
+      candidate: unknown;
+    },
+  ): void {
+    const fromUserId = client.data.userId as string;
+    this.server.to(userRoom(payload.targetUserId)).emit("call:ice-candidate", {
+      fromUserId,
+      conversationId: payload.conversationId,
+      candidate: payload.candidate,
+    });
+  }
 }

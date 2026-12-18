@@ -2,11 +2,15 @@ import { ChatGateway } from "./chat.gateway";
 
 describe("ChatGateway conversation rooms", () => {
   const createGateway = () => {
+    const chatService = {
+      hasParticipant: jest.fn().mockResolvedValue(true),
+    };
     const usersService = {
       resetAllStatuses: jest.fn().mockResolvedValue(undefined),
+      isBlockedBetween: jest.fn().mockResolvedValue(false),
     };
     const gateway = new ChatGateway(
-      {} as never,
+      chatService as never,
       usersService as never,
       {} as never,
       {} as never,
@@ -19,7 +23,7 @@ describe("ChatGateway conversation rooms", () => {
       in: jest.fn(() => ({ socketsJoin, socketsLeave })),
       to: jest.fn(() => ({ emit })),
     } as never;
-    return { gateway, usersService, socketsJoin, socketsLeave, emit };
+    return { gateway, chatService, usersService, socketsJoin, socketsLeave, emit };
   };
 
   it("clears stale online statuses when the server starts", async () => {
@@ -73,5 +77,61 @@ describe("ChatGateway conversation rooms", () => {
     gateway.removeUserFromConversationRoom("user-a", "conversation-id");
 
     expect(socketsLeave).toHaveBeenCalledWith("conversation:conversation-id");
+  });
+
+  it("relays call:incoming to target user when initiating a WebRTC call", async () => {
+    const { gateway, emit } = createGateway();
+    const client = { data: { userId: "user-a" } } as never;
+
+    await gateway.handleCallInitiate(client, {
+      targetUserId: "user-b",
+      conversationId: "conv-1",
+      callType: "video",
+      callerName: "Alice",
+      callerAvatar: "https://example.com/a.png",
+    });
+
+    expect(gateway.server.to).toHaveBeenCalledWith("user:user-b");
+    expect(emit).toHaveBeenCalledWith("call:incoming", {
+      fromUserId: "user-a",
+      conversationId: "conv-1",
+      callType: "video",
+      callerName: "Alice",
+      callerAvatar: "https://example.com/a.png",
+    });
+  });
+
+  it("rejects call:initiate when users are blocked", async () => {
+    const { gateway, usersService, emit } = createGateway();
+    usersService.isBlockedBetween.mockResolvedValue(true);
+    const client = { data: { userId: "user-a" } } as never;
+
+    await expect(
+      gateway.handleCallInitiate(client, {
+        targetUserId: "user-b",
+        conversationId: "conv-1",
+        callType: "voice",
+      }),
+    ).rejects.toThrow("Cannot call this user");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("relays call:offer to target user", async () => {
+    const { gateway, emit } = createGateway();
+    const client = { data: { userId: "user-a" } } as never;
+    const sdp = { type: "offer", sdp: "v=0..." };
+
+    await gateway.handleCallOffer(client, {
+      targetUserId: "user-b",
+      conversationId: "conv-1",
+      sdp,
+    });
+
+    expect(gateway.server.to).toHaveBeenCalledWith("user:user-b");
+    expect(emit).toHaveBeenCalledWith("call:offer", {
+      fromUserId: "user-a",
+      conversationId: "conv-1",
+      sdp,
+    });
   });
 });
