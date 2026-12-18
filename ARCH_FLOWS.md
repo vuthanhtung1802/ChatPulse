@@ -156,6 +156,9 @@ Nếu hai user gửi lời mời ngược chiều, service tự chuyển quan h�
 | Server → Client | `messageReactionUpdated` | `{ conversationId, messageId, reactions }`                                                 |
 | Server → Client | `typing`                 | `{ conversationId, userId, isTyping }`                                                     |
 | Server → Client | `userStatusChanged`      | `{ userId, status }`                                                                       |
+| Client ↔ Server | `call:initiate` / `call:incoming` | Khởi tạo / nhận cuộc gọi thoại hoặc video (kiểm tra thành viên & block)          |
+| Client ↔ Server | `call:accept` / `call:reject` / `call:end` | Chấp nhận, từ chối hoặc kết thúc cuộc gọi WebRTC                        |
+| Client ↔ Server | `call:offer` / `call:answer` / `call:ice-candidate` | Trao đổi SDP và ICE candidates cho `RTCPeerConnection`         |
 
 ## 10. REST API
 
@@ -242,6 +245,6 @@ Comment: post, author, content
 
 ## 12. Giới hạn hiện tại
 
-- Voice/video call chỉ là UI mô phỏng, chưa dùng WebRTC.
+- Voice/video call dùng WebRTC P2P (STUN mặc định, có thể cấu hình TURN qua `VITE_ICE_SERVERS` cho mạng NAT chặt); chưa hỗ trợ group call nhiều người.
 - REST và Socket.IO chỉ chấp nhận các origin trong `CORS_ORIGINS` (phân tách
   bằng dấu phẩy). Mặc định local là `http://localhost:3000`.
