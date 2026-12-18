@@ -1,3 +1,11 @@
+export interface ConversationMember {
+  id: string;
+  name: string;
+  email?: string;
+  avatar: string;
+  status?: "online" | "offline";
+}
+
 export interface Conversation {
   id: string;
   participantId?: string;
@@ -10,4 +18,8 @@ export interface Conversation {
   unreadCount?: number;
   isGroup?: boolean;
   groupInitials?: string;
+  groupAvatar?: string;
+  ownerId?: string;
+  adminIds?: string[];
+  participants?: ConversationMember[];
 }

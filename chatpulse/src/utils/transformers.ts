@@ -70,13 +70,28 @@ export function transformConversation(
     conversation.lastMessage?.createdAt,
   );
   const unreadCount = conversation.unreadCount ?? 0;
+  const members = (conversation.participants || []).map((ref) => {
+    const u = getPopulatedUser(ref);
+    const name = u.name || "Unknown User";
+    return {
+      id: getUserId(ref),
+      name,
+      email: u.email,
+      avatar: u.avatar || getInitialsAvatar(name),
+      status: u.status || "offline",
+    };
+  });
+  const ownerId = conversation.owner ? getUserId(conversation.owner) : undefined;
+  const adminIds = (conversation.admins || [])
+    .map((ref) => getUserId(ref))
+    .filter(Boolean);
 
   if (conversation.isGroup) {
     const groupName = conversation.groupName || "Nhóm chat";
     return {
       id: conversation._id,
       participantName: groupName,
-      participantAvatar: "",
+      participantAvatar: conversation.groupAvatar || "",
       participantStatus: "online",
       lastMessageText,
       lastMessageTime,
@@ -84,6 +99,10 @@ export function transformConversation(
       unreadCount,
       isGroup: true,
       groupInitials: groupName.substring(0, 2).toUpperCase(),
+      groupAvatar: conversation.groupAvatar || "",
+      ownerId,
+      adminIds,
+      participants: members,
     };
   }
 

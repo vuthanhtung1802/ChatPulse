@@ -13,6 +13,7 @@ export type SocketEvent =
   | "messageRecalled"
   | "messageReactionUpdated"
   | "conversationCreated"
+  | "conversationUpdated"
   | "typing"
   | "userStatusChanged"
   | "friendRequestReceived"

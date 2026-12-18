@@ -42,4 +42,19 @@ export const userService = {
     });
     return response.data;
   },
+
+  async getBlockedUsers() {
+    const response = await apiClient.get<{ users: ApiUser[] }>("/users/blocked");
+    return response.data.users || [];
+  },
+
+  async blockUser(userId: string) {
+    const response = await apiClient.post(`/users/${userId}/block`);
+    return response.data;
+  },
+
+  async unblockUser(userId: string) {
+    const response = await apiClient.delete(`/users/${userId}/block`);
+    return response.data;
+  },
 };

@@ -47,6 +47,9 @@ export interface ApiConversation {
   participants?: ApiUserReference[];
   isGroup?: boolean;
   groupName?: string;
+  groupAvatar?: string;
+  owner?: ApiUserReference | null;
+  admins?: ApiUserReference[];
   lastMessage?: ApiMessage;
   unreadCount?: number;
 }

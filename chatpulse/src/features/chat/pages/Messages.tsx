@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { Search, X } from "lucide-react";
 import { useChat } from "../ChatContext";
 import { useAuth } from "../../auth/AuthContext";
 import { ConversationList } from "../components/ConversationList";
@@ -6,10 +7,16 @@ import { ChatHeader } from "../components/ChatHeader";
 import { ChatInput } from "../components/ChatInput";
 import { MessageBubble } from "../components/MessageBubble";
 import { CallOverlay } from "../components/CallOverlay";
+import { GroupManageModal } from "../components/GroupManageModal";
+import { chatService } from "../services/chat.service";
+import { userService } from "../../users/services/user.service";
+import { transformMessage } from "../../../utils/transformers";
+import { Message } from "../../../types/types";
 
 export const Messages: React.FC = () => {
   const {
     conversations,
+    setConversations,
     messages,
     activeConversationId,
     setActiveConversationId,
@@ -29,9 +36,13 @@ export const Messages: React.FC = () => {
     "voice" | "video" | null
   >(null);
   const [callDuration, setCallDuration] = useState(0);
-  const [replyingTo, setReplyingTo] = useState<
-    import("../../../types/types").Message | null
-  >(null);
+  const [replyingTo, setReplyingTo] = useState<Message | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<Message[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
+  const [blockedIds, setBlockedIds] = useState<Set<string>>(new Set());
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const callTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -41,12 +52,28 @@ export const Messages: React.FC = () => {
     conversations[0];
   const activeMessages = messages[activeConversationId] || [];
 
-  // Auto scroll to bottom
+  useEffect(() => {
+    if (!currentUser) return;
+    userService
+      .getBlockedUsers()
+      .then((users) => {
+        setBlockedIds(
+          new Set(users.map((u) => u._id || u.id || "").filter(Boolean)),
+        );
+      })
+      .catch(() => {});
+  }, [currentUser]);
+
+  useEffect(() => {
+    setSearchOpen(false);
+    setSearchQuery("");
+    setSearchResults([]);
+  }, [activeConversationId]);
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activeMessages]);
 
-  // Handle mock call duration
   useEffect(() => {
     if (activeCallType) {
       setCallDuration(0);
@@ -60,6 +87,58 @@ export const Messages: React.FC = () => {
       if (callTimerRef.current) clearInterval(callTimerRef.current);
     };
   }, [activeCallType]);
+
+  const handleSearchSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeConv || !searchQuery.trim()) {
+      setSearchResults([]);
+      return;
+    }
+    setSearching(true);
+    try {
+      const found = await chatService.searchMessages(
+        activeConv.id,
+        searchQuery.trim(),
+      );
+      setSearchResults(found.map(transformMessage));
+    } catch (err) {
+      console.error("Failed to search messages", err);
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const isParticipantBlocked = Boolean(
+    activeConv?.participantId && blockedIds.has(activeConv.participantId),
+  );
+
+  const handleToggleBlock = async () => {
+    const targetId = activeConv?.participantId;
+    if (!targetId) return;
+    try {
+      if (blockedIds.has(targetId)) {
+        await userService.unblockUser(targetId);
+        setBlockedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(targetId);
+          return next;
+        });
+      } else {
+        await userService.blockUser(targetId);
+        setBlockedIds((prev) => new Set(prev).add(targetId));
+      }
+    } catch (err) {
+      console.error("Failed to update block status", err);
+    }
+  };
+
+  const handleLeftGroup = (conversationId: string) => {
+    setConversations((prev) => {
+      const remaining = prev.filter((c) => c.id !== conversationId);
+      setActiveConversationId(remaining[0]?.id || "");
+      return remaining;
+    });
+  };
 
   return (
     <div className="flex-1 flex h-full bg-background overflow-hidden relative">
@@ -76,9 +155,75 @@ export const Messages: React.FC = () => {
           <ChatHeader
             conversation={activeConv}
             isGroup={Boolean(activeConv.isGroup)}
+            isBlocked={isParticipantBlocked}
             onStartCall={setActiveCallType}
+            onToggleSearch={() => setSearchOpen((prev) => !prev)}
+            onOpenGroupManage={
+              activeConv.isGroup ? () => setGroupModalOpen(true) : undefined
+            }
+            onToggleBlock={
+              !activeConv.isGroup ? handleToggleBlock : undefined
+            }
           />
         ) : null}
+
+        {searchOpen && activeConv && (
+          <div className="border-b border-outline-variant/60 bg-surface-container-low px-5 py-2.5 space-y-2">
+            <form
+              onSubmit={handleSearchSubmit}
+              className="flex items-center gap-2"
+            >
+              <div className="relative flex-1">
+                <Search
+                  size={14}
+                  className="absolute left-3 top-2.5 text-on-surface-variant/60"
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm kiếm tin nhắn trong hội thoại..."
+                  className="w-full pl-8 pr-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-xs text-on-surface focus:outline-hidden focus:border-primary"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={searching}
+                className="px-3 py-1.5 rounded-full bg-primary text-on-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {searching ? "Đang tìm..." : "Tìm"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchOpen(false);
+                  setSearchQuery("");
+                  setSearchResults([]);
+                }}
+                className="p-1.5 rounded-full text-on-surface-variant hover:bg-surface-container-high cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            </form>
+
+            {searchResults.length > 0 && (
+              <div className="max-h-40 overflow-y-auto space-y-1 pt-1">
+                {searchResults.map((item) => (
+                  <div
+                    key={item.id}
+                    className="px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant/40 text-xs"
+                  >
+                    <div className="flex items-center justify-between text-[10px] text-on-surface-variant">
+                      <span className="font-semibold">{item.senderName}</span>
+                      <span>{item.timestamp}</span>
+                    </div>
+                    <p className="text-on-surface truncate mt-0.5">{item.text}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Messages Screen Window */}
         <div className="flex-1 overflow-y-auto px-5 py-6 space-y-4 bg-[radial-gradient(var(--color-surface-container),transparent_95%)]">
@@ -115,8 +260,13 @@ export const Messages: React.FC = () => {
 
         {activeConv && (
           <ChatInput
-            placeholder={`Write your message to ${activeConv.participantName}...`}
+            placeholder={
+              isParticipantBlocked
+                ? "Bạn đã chặn người dùng này..."
+                : `Write your message to ${activeConv.participantName}...`
+            }
             onSendMessage={(text, url, type) => {
+              if (isParticipantBlocked) return;
               sendMessage(text, url, type, replyingTo || undefined);
               setReplyingTo(null);
             }}
@@ -126,6 +276,15 @@ export const Messages: React.FC = () => {
           />
         )}
       </section>
+
+      {groupModalOpen && activeConv?.isGroup && currentUser && (
+        <GroupManageModal
+          conversation={activeConv}
+          currentUserId={currentUser.id}
+          onClose={() => setGroupModalOpen(false)}
+          onLeftGroup={handleLeftGroup}
+        />
+      )}
 
       {/* MOCK CALL OVERLAY MODAL */}
       {activeCallType && activeConv && (

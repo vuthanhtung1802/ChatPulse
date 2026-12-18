@@ -66,4 +66,50 @@ export const chatService = {
     );
     return response.data.reactions;
   },
+
+  async searchMessages(conversationId: string, keyword: string) {
+    const response = await apiClient.get<{ messages: ApiMessage[] }>(
+      `/conversations/${conversationId}/messages/search`,
+      { params: { q: keyword } },
+    );
+    return response.data.messages || [];
+  },
+
+  async updateGroup(
+    conversationId: string,
+    payload: { groupName?: string; groupAvatar?: string },
+  ) {
+    const response = await apiClient.patch<{ conversation: ApiConversation }>(
+      `/conversations/${conversationId}/group`,
+      payload,
+    );
+    return response.data.conversation;
+  },
+
+  async addGroupMembers(conversationId: string, memberIds: string[]) {
+    const response = await apiClient.post<{ conversation: ApiConversation }>(
+      `/conversations/${conversationId}/members`,
+      { memberIds },
+    );
+    return response.data.conversation;
+  },
+
+  async removeGroupMember(conversationId: string, memberId: string) {
+    const response = await apiClient.delete<{ conversation: ApiConversation }>(
+      `/conversations/${conversationId}/members/${memberId}`,
+    );
+    return response.data.conversation;
+  },
+
+  async toggleGroupAdmin(conversationId: string, memberId: string) {
+    const response = await apiClient.patch<{ conversation: ApiConversation }>(
+      `/conversations/${conversationId}/admins/${memberId}`,
+    );
+    return response.data.conversation;
+  },
+
+  async leaveConversation(conversationId: string) {
+    const response = await apiClient.delete(`/conversations/${conversationId}`);
+    return response.data;
+  },
 };

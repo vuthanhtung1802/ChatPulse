@@ -339,6 +339,7 @@ export function useChatState(currentUser: User | null) {
     socketService.on("typing", handleTyping);
     socketService.on("userStatusChanged", handleUserStatusChanged);
     socketService.on("conversationCreated", handleConversationCreated);
+    socketService.on("conversationUpdated", handleConversationCreated);
 
     return () => {
       socketService.off("messageReceived", handleMessageReceived);
@@ -348,6 +349,7 @@ export function useChatState(currentUser: User | null) {
       socketService.off("typing", handleTyping);
       socketService.off("userStatusChanged", handleUserStatusChanged);
       socketService.off("conversationCreated", handleConversationCreated);
+      socketService.off("conversationUpdated", handleConversationCreated);
     };
   }, [currentUser]);
 
