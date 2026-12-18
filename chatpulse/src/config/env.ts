@@ -22,3 +22,6 @@ export const WS_URL = getUrl(
   import.meta.env.VITE_WS_URL,
   "http://localhost:3001",
 );
+
+export const GOOGLE_CLIENT_ID =
+  import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() || "";

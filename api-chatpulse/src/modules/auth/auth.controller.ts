@@ -17,6 +17,7 @@ import {
   JwtRefreshGuard,
 } from "../../shared/shared.module";
 import { AuthUser } from "../../shared/interfaces/auth-user.interface";
+import { GoogleLoginDto } from "./dto/google-login.dto";
 
 @Controller("auth")
 export class AuthController {
@@ -39,6 +40,12 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async login(@Body() loginDto: LoginDto) {
     return this.authService.login(loginDto);
+  }
+
+  @Post("google")
+  @HttpCode(HttpStatus.OK)
+  async loginWithGoogle(@Body() googleLoginDto: GoogleLoginDto) {
+    return this.authService.loginWithGoogle(googleLoginDto.credential);
   }
 
   @UseGuards(JwtAuthGuard)

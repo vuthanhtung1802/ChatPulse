@@ -12,9 +12,13 @@ import { LoginDto } from "./dto/login.dto";
 import { UserDocument } from "../users/schemas/user.schema";
 import { StringValue } from "ms";
 import { AuthTokens, LoginResult } from "./auth.types";
+import { OAuth2Client } from "google-auth-library";
+import { randomBytes } from "crypto";
 
 @Injectable()
 export class AuthService {
+  private readonly googleClient = new OAuth2Client();
+
   constructor(
     private usersService: UsersService,
     private jwtService: JwtService,
@@ -95,6 +99,71 @@ export class AuthService {
     };
   }
 
+  async loginWithGoogle(credential: string): Promise<LoginResult> {
+    const googleClientId = this.configService.get<string>("GOOGLE_CLIENT_ID");
+    if (!googleClientId) {
+      throw new UnauthorizedException("Google Sign-In is not configured");
+    }
+
+    let payload;
+    try {
+      const ticket = await this.googleClient.verifyIdToken({
+        idToken: credential,
+        audience: googleClientId,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      throw new UnauthorizedException("Invalid Google credential");
+    }
+
+    if (!payload?.sub || !payload.email || !payload.email_verified) {
+      throw new UnauthorizedException("Google email is not verified");
+    }
+
+    let user = await this.usersService.findByGoogleId(payload.sub);
+    if (!user) {
+      const existingUser = await this.usersService.findByEmailInsensitive(
+        payload.email,
+      );
+      if (existingUser) {
+        user = await this.usersService.linkGoogleIdentity(
+          existingUser._id.toString(),
+          payload.sub,
+          existingUser.avatar || payload.picture,
+        );
+      } else {
+        const inaccessiblePassword = await bcrypt.hash(
+          randomBytes(32).toString("hex"),
+          10,
+        );
+        user = await this.usersService.create({
+          name: payload.name?.trim() || payload.email.split("@")[0],
+          email: payload.email.toLowerCase(),
+          password: inaccessiblePassword,
+          googleId: payload.sub,
+          authProvider: "google",
+          avatar: payload.picture || "",
+        });
+      }
+    }
+
+    const tokens = await this.generateTokens(user._id.toString(), user.email);
+    await this.usersService.setRefreshToken(
+      user._id.toString(),
+      await bcrypt.hash(tokens.refreshToken, 10),
+    );
+
+    return {
+      ...tokens,
+      user: {
+        id: user._id.toString(),
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+    };
+  }
+
   async logout(userId: string, _refreshToken?: string): Promise<void> {
     void _refreshToken;
     await this.usersService.removeAllRefreshTokens(userId);
@@ -110,8 +179,15 @@ export class AuthService {
       throw new UnauthorizedException("Access Denied");
     }
 
-    const isMatched = await bcrypt.compare(refreshToken, user.refreshTokens[0]);
+    let isMatched = false;
+    for (const tokenHash of user.refreshTokens) {
+      if (await bcrypt.compare(refreshToken, tokenHash)) {
+        isMatched = true;
+        break;
+      }
+    }
     if (!isMatched) {
+      await this.usersService.removeAllRefreshTokens(user._id.toString());
       throw new UnauthorizedException("Access Denied");
     }
 

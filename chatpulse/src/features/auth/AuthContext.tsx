@@ -9,6 +9,7 @@ import { useAuthState } from "./useAuth";
 interface AuthContextValue {
   currentUser: User | null;
   login: (email: string, password: string) => Promise<boolean>;
+  loginWithGoogle: (credential: string) => Promise<boolean>;
   signup: (name: string, email: string, password: string) => Promise<boolean>;
   logout: () => void;
   updateProfile: (updatedData: Partial<User>) => Promise<void>;
@@ -68,6 +69,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
+  const loginWithGoogle = async (credential: string) => {
+    try {
+      await authService.loginWithGoogle(credential);
+      const userRes = await authService.getCurrentUser();
+      setCurrentUser(transformUser(userRes));
+      return true;
+    } catch (err) {
+      console.error("Google login failed", err);
+      return false;
+    }
+  };
+
   const updateProfile = async (updatedData: Partial<User>) => {
     try {
       const response = await userService.updateProfile(updatedData);
@@ -80,7 +93,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   return (
     <AuthContext.Provider
-      value={{ currentUser, login, signup, logout, updateProfile }}
+      value={{
+        currentUser,
+        login,
+        loginWithGoogle,
+        signup,
+        logout,
+        updateProfile,
+      }}
     >
       {children}
     </AuthContext.Provider>

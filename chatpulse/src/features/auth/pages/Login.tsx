@@ -2,9 +2,11 @@ import React, { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../AuthContext";
 import { Mail, Lock, ArrowRight, ShieldCheck } from "lucide-react";
+import { GoogleLogin } from "@react-oauth/google";
+import { GOOGLE_CLIENT_ID } from "../../../config/env";
 
 export const Login: React.FC = () => {
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,6 +30,21 @@ export const Login: React.FC = () => {
       }
     } catch (err) {
       setError("An error occurred during authentication.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleGoogleSuccess = async (credential?: string) => {
+    if (!credential) {
+      setError("Google did not return a valid credential.");
+      return;
+    }
+    setError("");
+    setIsLoading(true);
+    try {
+      if (await loginWithGoogle(credential)) navigate("/");
+      else setError("Unable to sign in with Google.");
     } finally {
       setIsLoading(false);
     }
@@ -118,6 +135,30 @@ export const Login: React.FC = () => {
             )}
           </button>
         </form>
+
+        {GOOGLE_CLIENT_ID && (
+          <div className="my-6">
+            <div className="flex items-center gap-3 mb-5">
+              <div className="h-px flex-1 bg-outline-variant" />
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-on-surface-variant">
+                Or continue with
+              </span>
+              <div className="h-px flex-1 bg-outline-variant" />
+            </div>
+            <div className="flex justify-center">
+              <GoogleLogin
+                onSuccess={(response) =>
+                  void handleGoogleSuccess(response.credential)
+                }
+                onError={() => setError("Google Sign-In was unsuccessful.")}
+                useOneTap={false}
+                shape="pill"
+                size="large"
+                width="360"
+              />
+            </div>
+          </div>
+        )}
 
         {/* Switch Card */}
         <div className="text-center text-xs text-on-surface-variant font-medium">

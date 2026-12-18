@@ -31,6 +31,26 @@ The frontend defaults to `http://localhost:3001/api` for REST and
 `http://localhost:3001` for Socket.IO. Override them with `VITE_API_URL` and
 `VITE_WS_URL` when needed.
 
+### Google Sign-In
+
+1. In Google Cloud Console, create an OAuth 2.0 **Web application** client.
+2. Add the frontend URL (for local development, `http://localhost:3000`) to
+   **Authorized JavaScript origins**.
+3. Set the same Web client ID in both applications:
+
+```dotenv
+# api-chatpulse/.env
+GOOGLE_CLIENT_ID=your-web-client-id.apps.googleusercontent.com
+
+# chatpulse/.env
+VITE_GOOGLE_CLIENT_ID=your-web-client-id.apps.googleusercontent.com
+```
+
+The browser receives a Google ID token and sends it to
+`POST /api/auth/google`. The backend verifies its signature and audience with
+Google Auth Library, then creates or links a user and issues ChatPulse access
+and refresh tokens. ChatPulse does not store a Google access or refresh token.
+
 Use `GET /api/health` for container and load-balancer health checks.
 
 ## Verification

@@ -23,6 +23,15 @@ export class User {
   })
   password: string;
 
+  @Prop({ unique: true, sparse: true })
+  googleId?: string;
+
+  @Prop({
+    enum: ["local", "google", "both"],
+    default: "local",
+  })
+  authProvider: "local" | "google" | "both";
+
   @Prop({
     default: "user",
   })

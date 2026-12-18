@@ -28,6 +28,15 @@ export const authService = {
     return response.data;
   },
 
+  async loginWithGoogle(credential: string) {
+    const response = await apiClient.post("/auth/google", { credential });
+    tokenStorage.setTokens(
+      response.data.accessToken,
+      response.data.refreshToken,
+    );
+    return response.data;
+  },
+
   async logout() {
     const refreshToken = tokenStorage.getRefreshToken();
     try {

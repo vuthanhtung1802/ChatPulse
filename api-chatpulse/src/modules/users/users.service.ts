@@ -30,6 +30,35 @@ export class UsersService {
     return this.userModel.findOne({ email }).exec();
   }
 
+  async findByGoogleId(googleId: string): Promise<UserDocument | null> {
+    return this.userModel.findOne({ googleId }).exec();
+  }
+
+  async findByEmailInsensitive(email: string): Promise<UserDocument | null> {
+    const escapedEmail = email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return this.userModel
+      .findOne({ email: { $regex: new RegExp(`^${escapedEmail}$`, "i") } })
+      .exec();
+  }
+
+  async linkGoogleIdentity(
+    userId: string,
+    googleId: string,
+    avatar?: string,
+  ): Promise<UserDocument> {
+    const update: Record<string, unknown> = {
+      googleId,
+      authProvider: "both",
+    };
+    if (avatar) update.avatar = avatar;
+
+    const user = await this.userModel
+      .findByIdAndUpdate(userId, { $set: update }, { new: true })
+      .exec();
+    if (!user) throw new NotFoundException("User not found");
+    return user;
+  }
+
   async findById(id: string): Promise<UserDocument | null> {
     return this.userModel.findById(id).exec();
   }
@@ -279,6 +308,12 @@ export class UsersService {
     const user = await this.userModel.findById(userId).exec();
     if (!user) {
       throw new NotFoundException("User not found");
+    }
+
+    if (user.authProvider === "google") {
+      throw new BadRequestException(
+        "Google-only accounts cannot change password without setting a local password first",
+      );
     }
 
     const isPasswordValid = await bcrypt.compare(
