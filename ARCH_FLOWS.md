@@ -129,7 +129,17 @@ Friends dùng REST để đọc và Socket.IO để thay đổi realtime.
 | `friendRequestDeclined` | Lời mời bị từ chối     |
 | `friendRemoved`         | Bị hủy kết bạn         |
 
-Nếu hai user gửi lời mời ngược chiều, service tự chuyển quan hệ thành accepted. Notifications hiện được tổng hợp ở frontend từ incoming requests và socket events; trạng thái đọc/xóa chưa lưu trong MongoDB.
+Nếu hai user gửi lời mời ngược chiều, service tự chuyển quan hệ thành accepted. Notifications (kết bạn, bài viết mới, like, bình luận) được lưu bền vững trong MongoDB (`Notification` collection) và đẩy realtime qua event `notificationReceived` tới phòng `user:<userId>`; trạng thái đọc/xóa đồng bộ qua REST `/api/notifications`.
+
+### Notifications REST API
+
+| Method | Endpoint                      | Chức năng                          |
+| ------ | ----------------------------- | ---------------------------------- |
+| GET    | `/api/notifications`          | Danh sách thông báo + `unreadCount`|
+| PATCH  | `/api/notifications/read-all` | Đánh dấu tất cả đã đọc             |
+| PATCH  | `/api/notifications/:id/read` | Đánh dấu một thông báo đã đọc      |
+| DELETE | `/api/notifications/:id`      | Xóa một thông báo                  |
+| DELETE | `/api/notifications`          | Xóa toàn bộ thông báo              |
 
 ## 9. Socket events của chat
 
@@ -209,7 +219,10 @@ Conversation
 ├── participants[] → User
 ├── lastMessage → Message
 ├── isGroup, groupName
-└── hiddenBy[] → User
+├── hiddenBy[] → User
+└── readCursors[] { user → User, lastReadAt }
+
+Notification: recipient → User, actor → User, type, title, description, isRead, postId/requestId/conversationId
 
 Message
 ├── conversationId → Conversation, sender → User
@@ -226,7 +239,6 @@ Comment: post, author, content
 
 - Voice/video call chỉ là UI mô phỏng, chưa dùng WebRTC.
 - Read receipt là trạng thái chung trên message, chưa có mốc đọc từng thành viên nhóm.
-- Unread count và notifications chưa lưu bền vững.
 - Chưa có tìm kiếm message phía server và chặn user.
 - Group chưa có owner/admin và quản lý thành viên.
 - REST và Socket.IO chỉ chấp nhận các origin trong `CORS_ORIGINS` (phân tách
