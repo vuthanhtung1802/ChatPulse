@@ -22,6 +22,13 @@ export type SocketEvent =
   | "friendRemoved"
   | "friendPostCreated"
   | "notificationReceived"
+  | "call:incoming"
+  | "call:accepted"
+  | "call:rejected"
+  | "call:ended"
+  | "call:offer"
+  | "call:answer"
+  | "call:ice-candidate"
   | "connect"
   | "disconnect";
 

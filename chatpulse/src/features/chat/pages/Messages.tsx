@@ -8,6 +8,7 @@ import { ChatInput } from "../components/ChatInput";
 import { MessageBubble } from "../components/MessageBubble";
 import { CallOverlay } from "../components/CallOverlay";
 import { GroupManageModal } from "../components/GroupManageModal";
+import { useWebRTC } from "../useWebRTC";
 import { chatService } from "../services/chat.service";
 import { userService } from "../../users/services/user.service";
 import { transformMessage } from "../../../utils/transformers";
@@ -31,11 +32,24 @@ export const Messages: React.FC = () => {
     toggleReaction,
   } = useChat();
   const { currentUser } = useAuth();
+  const {
+    callStatus,
+    activeCall,
+    localStream,
+    remoteStream,
+    isMuted,
+    isCameraOff,
+    duration,
+    callError,
+    clearCallError,
+    startCall,
+    acceptIncomingCall,
+    rejectIncomingCall,
+    endCall,
+    toggleMute,
+    toggleCamera,
+  } = useWebRTC(currentUser);
 
-  const [activeCallType, setActiveCallType] = useState<
-    "voice" | "video" | null
-  >(null);
-  const [callDuration, setCallDuration] = useState(0);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -45,7 +59,6 @@ export const Messages: React.FC = () => {
   const [blockedIds, setBlockedIds] = useState<Set<string>>(new Set());
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const callTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const activeConv =
     conversations.find((c) => c.id === activeConversationId) ||
@@ -74,19 +87,16 @@ export const Messages: React.FC = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activeMessages]);
 
-  useEffect(() => {
-    if (activeCallType) {
-      setCallDuration(0);
-      callTimerRef.current = setInterval(() => {
-        setCallDuration((prev) => prev + 1);
-      }, 1000);
-    } else {
-      if (callTimerRef.current) clearInterval(callTimerRef.current);
-    }
-    return () => {
-      if (callTimerRef.current) clearInterval(callTimerRef.current);
-    };
-  }, [activeCallType]);
+  const handleStartCall = (callType: "voice" | "video") => {
+    if (!activeConv || activeConv.isGroup || !activeConv.participantId) return;
+    void startCall({
+      peerId: activeConv.participantId,
+      peerName: activeConv.participantName,
+      peerAvatar: activeConv.participantAvatar,
+      conversationId: activeConv.id,
+      callType,
+    });
+  };
 
   const handleSearchSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -156,7 +166,7 @@ export const Messages: React.FC = () => {
             conversation={activeConv}
             isGroup={Boolean(activeConv.isGroup)}
             isBlocked={isParticipantBlocked}
-            onStartCall={setActiveCallType}
+            onStartCall={handleStartCall}
             onToggleSearch={() => setSearchOpen((prev) => !prev)}
             onOpenGroupManage={
               activeConv.isGroup ? () => setGroupModalOpen(true) : undefined
@@ -225,6 +235,19 @@ export const Messages: React.FC = () => {
           </div>
         )}
 
+        {callError && (
+          <div className="mx-5 mt-3 px-3.5 py-2 rounded-xl bg-error/10 border border-error/20 text-error text-xs flex items-center justify-between">
+            <span>{callError}</span>
+            <button
+              type="button"
+              onClick={clearCallError}
+              className="p-1 hover:bg-error/10 rounded-lg cursor-pointer"
+            >
+              <X size={13} />
+            </button>
+          </div>
+        )}
+
         {/* Messages Screen Window */}
         <div className="flex-1 overflow-y-auto px-5 py-6 space-y-4 bg-[radial-gradient(var(--color-surface-container),transparent_95%)]">
           {hasMoreMessages[activeConversationId] && (
@@ -286,13 +309,21 @@ export const Messages: React.FC = () => {
         />
       )}
 
-      {/* MOCK CALL OVERLAY MODAL */}
-      {activeCallType && activeConv && (
+      {/* WEBRTC CALL OVERLAY MODAL */}
+      {callStatus !== "idle" && activeCall && (
         <CallOverlay
-          conversation={activeConv}
-          callType={activeCallType}
-          duration={callDuration}
-          onEnd={() => setActiveCallType(null)}
+          call={activeCall}
+          status={callStatus}
+          duration={duration}
+          localStream={localStream}
+          remoteStream={remoteStream}
+          isMuted={isMuted}
+          isCameraOff={isCameraOff}
+          onAccept={acceptIncomingCall}
+          onReject={rejectIncomingCall}
+          onEnd={endCall}
+          onToggleMute={toggleMute}
+          onToggleCamera={toggleCamera}
         />
       )}
     </div>

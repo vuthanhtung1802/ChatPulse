@@ -140,6 +140,60 @@ class SocketService {
   emitRemoveFriend(friendId: string): Promise<void> {
     return this.emitWithAck<void>("removeFriend", { friendId });
   }
+
+  initiateCall(payload: {
+    targetUserId: string;
+    conversationId: string;
+    callType: "voice" | "video";
+    callerName?: string;
+    callerAvatar?: string;
+  }): void {
+    this.socket?.emit("call:initiate", payload);
+  }
+
+  acceptCall(targetUserId: string, conversationId: string): void {
+    this.socket?.emit("call:accept", { targetUserId, conversationId });
+  }
+
+  rejectCall(
+    targetUserId: string,
+    conversationId: string,
+    reason?: string,
+  ): void {
+    this.socket?.emit("call:reject", { targetUserId, conversationId, reason });
+  }
+
+  endCall(targetUserId: string, conversationId: string): void {
+    this.socket?.emit("call:end", { targetUserId, conversationId });
+  }
+
+  sendCallOffer(
+    targetUserId: string,
+    conversationId: string,
+    sdp: RTCSessionDescriptionInit,
+  ): void {
+    this.socket?.emit("call:offer", { targetUserId, conversationId, sdp });
+  }
+
+  sendCallAnswer(
+    targetUserId: string,
+    conversationId: string,
+    sdp: RTCSessionDescriptionInit,
+  ): void {
+    this.socket?.emit("call:answer", { targetUserId, conversationId, sdp });
+  }
+
+  sendIceCandidate(
+    targetUserId: string,
+    conversationId: string,
+    candidate: RTCIceCandidateInit,
+  ): void {
+    this.socket?.emit("call:ice-candidate", {
+      targetUserId,
+      conversationId,
+      candidate,
+    });
+  }
 }
 
 export const socketService = new SocketService();
