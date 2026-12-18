@@ -107,9 +107,7 @@ Typing được debounce 1,5 giây ở client. Backend kiểm tra user thuộc c
 
 Chat 1–1 được tái sử dụng nếu đã có conversation với đúng hai participant. Xóa conversation 1–1 chỉ thêm người gọi vào `hiddenBy`, không xóa dữ liệu của đối phương. Khi có tin mới, `hiddenBy` được xóa để conversation xuất hiện lại.
 
-UI tạo nhóm bằng tên nhóm và tối thiểu hai người bạn; backend tự thêm người tạo. Xóa group conversation khiến người gọi rời nhóm. Nếu không còn participant, backend xóa conversation cùng message.
-
-Hiện chưa có owner/admin nhóm, đổi ảnh/tên sau khi tạo hoặc quản lý thành viên sau khi tạo.
+UI tạo nhóm bằng tên nhóm và tối thiểu hai người bạn; backend tự thêm người tạo làm `owner` và `admins`. Nhóm hỗ trợ đổi tên/ảnh nhóm (`PATCH /api/conversations/:id/group`), thêm/xóa thành viên (`POST/DELETE /api/conversations/:id/members`), cấp/gỡ quyền admin (`PATCH /api/conversations/:id/admins/:memberId`, chỉ `owner`), đồng bộ realtime qua event `conversationUpdated`. Khi `owner` rời nhóm mà vẫn còn thành viên, quyền `owner` tự động chuyển cho admin hoặc thành viên kế tiếp. Nếu không còn participant, backend xóa conversation cùng message.
 
 ## 8. Friends và notifications
 
@@ -175,6 +173,8 @@ Trừ register, login và refresh, các endpoint sau yêu cầu access token.
 | PUT      | `/api/users/:id/avatar`          | Upload avatar                      |
 | GET/POST | `/api/users/:id/gallery`         | Xem/upload gallery                 |
 | POST     | `/api/users/upload`              | Upload attachment                  |
+| GET      | `/api/users/blocked`             | Danh sách user đã chặn             |
+| POST/DEL | `/api/users/:id/block`           | Chặn / bỏ chặn user                |
 | GET      | `/api/friends`                   | Danh sách bạn bè                   |
 | GET      | `/api/friends/requests/incoming` | Lời mời nhận được                  |
 | GET      | `/api/friends/requests/sent`     | Lời mời đã gửi                     |
@@ -187,7 +187,12 @@ Trừ register, login và refresh, các endpoint sau yêu cầu access token.
 | POST   | `/api/conversations`                               | Tạo/lấy chat 1–1 hoặc tạo nhóm |
 | GET    | `/api/conversations`                               | Danh sách hội thoại chưa ẩn    |
 | GET    | `/api/conversations/:id`                           | Chi tiết hội thoại             |
+| GET    | `/api/conversations/:id/messages/search?q=...`     | Tìm kiếm tin nhắn phía server  |
 | GET    | `/api/conversations/:id/messages`                  | Lịch sử có phân trang          |
+| PATCH  | `/api/conversations/:id/group`                     | Đổi tên/ảnh nhóm (admin/owner) |
+| POST   | `/api/conversations/:id/members`                   | Thêm thành viên nhóm           |
+| DELETE | `/api/conversations/:id/members/:memberId`         | Xóa thành viên nhóm            |
+| PATCH  | `/api/conversations/:id/admins/:memberId`          | Cấp/gỡ quyền admin (owner)     |
 | DELETE | `/api/conversations/:id`                           | Ẩn chat 1–1 hoặc rời nhóm      |
 | DELETE | `/api/conversations/messages/:messageId`           | Xóa tin phía mình              |
 | POST   | `/api/conversations/messages/:messageId/recall`    | Thu hồi tin                    |
@@ -238,8 +243,5 @@ Comment: post, author, content
 ## 12. Giới hạn hiện tại
 
 - Voice/video call chỉ là UI mô phỏng, chưa dùng WebRTC.
-- Read receipt là trạng thái chung trên message, chưa có mốc đọc từng thành viên nhóm.
-- Chưa có tìm kiếm message phía server và chặn user.
-- Group chưa có owner/admin và quản lý thành viên.
 - REST và Socket.IO chỉ chấp nhận các origin trong `CORS_ORIGINS` (phân tách
   bằng dấu phẩy). Mặc định local là `http://localhost:3000`.
