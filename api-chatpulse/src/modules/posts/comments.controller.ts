@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Delete,
   Body,
   Param,
@@ -31,13 +32,19 @@ export class CommentsController {
   async create(
     @Param("id") postId: string,
     @Body("content") content: string,
+    @Body("parentCommentId") parentCommentId: string | undefined,
     @CurrentUser() user: AuthUser,
   ) {
     if (!content || !content.trim()) {
       throw new BadRequestException("Content is required");
     }
     const userId = user._id.toString();
-    const comment = await this.commentsService.create(postId, userId, content);
+    const comment = await this.commentsService.create(
+      postId,
+      userId,
+      content,
+      parentCommentId,
+    );
 
     try {
       const post = await this.postsService.findById(postId);
@@ -82,6 +89,20 @@ export class CommentsController {
       })),
       total: result.total,
     };
+  }
+
+  @Patch(":postId/comments/:commentId")
+  async update(
+    @Param("commentId") commentId: string,
+    @Body("content") content: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const comment = await this.commentsService.update(
+      commentId,
+      user._id.toString(),
+      content,
+    );
+    return { comment };
   }
 
   @Delete(":postId/comments/:commentId")

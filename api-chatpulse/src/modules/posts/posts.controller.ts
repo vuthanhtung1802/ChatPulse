@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Delete,
   Body,
   Param,
@@ -14,6 +15,7 @@ import {
 import { FileInterceptor } from "@nestjs/platform-express";
 import { PostsService } from "./posts.service";
 import { CreatePostDto } from "./dto/create-post.dto";
+import { UpdatePostDto } from "./dto/update-post.dto";
 import { CurrentUser, JwtAuthGuard } from "../../shared/shared.module";
 import { AuthUser } from "../../shared/interfaces/auth-user.interface";
 import { PaginationDto } from "../../shared/dto/pagination.dto";
@@ -75,12 +77,21 @@ export class PostsController {
   }
 
   @Get()
-  async findAll(@CurrentUser() user: AuthUser, @Query() query: PaginationDto) {
+  async findAll(
+    @CurrentUser() user: AuthUser,
+    @Query() query: PaginationDto,
+    @Query("q") keyword?: string,
+  ) {
     const pageNum = query.page ?? 1;
     const limitNum = query.limit ?? 10;
     const userId = user._id.toString();
 
-    const result = await this.postsService.findAll(pageNum, limitNum, userId);
+    const result = await this.postsService.findAll(
+      pageNum,
+      limitNum,
+      userId,
+      keyword,
+    );
 
     const postsWithMeta = result.posts.map((post) =>
       this.postsService.toPostView(post, userId),
@@ -189,6 +200,19 @@ export class PostsController {
   async toggleSave(@Param("id") id: string, @CurrentUser() user: AuthUser) {
     const post = await this.postsService.toggleSave(id, user._id.toString());
     const userId = user._id.toString();
+    const postView = this.postsService.toPostView(post, userId);
+    await this.postsService.attachCommentsCount([postView]);
+    return { post: postView };
+  }
+
+  @Patch(":id")
+  async update(
+    @Param("id") id: string,
+    @CurrentUser() user: AuthUser,
+    @Body() updatePostDto: UpdatePostDto,
+  ) {
+    const userId = user._id.toString();
+    const post = await this.postsService.update(id, userId, updatePostDto);
     const postView = this.postsService.toPostView(post, userId);
     await this.postsService.attachCommentsCount([postView]);
     return { post: postView };

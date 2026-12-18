@@ -25,6 +25,9 @@ export class Comment {
     required: true,
   })
   content: string;
+
+  @Prop({ type: Types.ObjectId, ref: "Comment", default: null })
+  parentComment?: Types.ObjectId | null;
 }
 
 export const CommentSchema = SchemaFactory.createForClass(Comment);

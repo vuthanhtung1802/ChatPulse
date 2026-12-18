@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import { Model, QueryFilter } from "mongoose";
@@ -38,6 +39,7 @@ export class PostsService {
     page: number = 1,
     limit: number = 10,
     currentUserId?: string,
+    keyword?: string,
   ): Promise<{
     posts: PostDocument[];
     total: number;
@@ -48,6 +50,11 @@ export class PostsService {
     const filter: QueryFilter<PostDocument> = {};
     if (currentUserId) {
       filter.hiddenBy = { $ne: currentUserId };
+    }
+    const trimmedKeyword = keyword?.trim();
+    if (trimmedKeyword) {
+      const escaped = trimmedKeyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      filter.content = { $regex: new RegExp(escaped, "i") };
     }
     const [posts, total] = await Promise.all([
       this.postModel
@@ -60,6 +67,33 @@ export class PostsService {
       this.postModel.countDocuments(filter).exec(),
     ]);
     return { posts, total, page, limit };
+  }
+
+  async update(
+    postId: string,
+    userId: string,
+    updates: { content?: string; mood?: string; images?: string[] },
+  ): Promise<PostDocument> {
+    const post = await this.postModel.findById(postId).exec();
+    if (!post) {
+      throw new NotFoundException("Post not found");
+    }
+    if (post.author.toString() !== userId) {
+      throw new ForbiddenException("You can only edit your own posts");
+    }
+
+    if (typeof updates.content === "string") {
+      post.content = updates.content;
+    }
+    if (typeof updates.mood === "string") {
+      post.mood = updates.mood;
+    }
+    if (Array.isArray(updates.images)) {
+      post.images = updates.images;
+    }
+
+    const saved = await post.save();
+    return saved.populate("author", "name avatar email");
   }
 
   async findById(id: string): Promise<PostDocument> {
