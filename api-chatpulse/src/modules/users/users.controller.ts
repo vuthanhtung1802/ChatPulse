@@ -71,6 +71,29 @@ export class UsersController {
     };
   }
 
+  @Delete(":id/gallery")
+  async deleteGalleryPhoto(
+    @Param("id") id: string,
+    @Body("url") url: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const photos = await this.usersService.removeGalleryPhoto(id, url, user);
+    return { photos };
+  }
+
+  @Post("password/set")
+  @HttpCode(HttpStatus.OK)
+  async setInitialPassword(
+    @CurrentUser() user: AuthUser,
+    @Body("newPassword") newPassword: string,
+  ) {
+    await this.usersService.setInitialPassword(
+      user._id.toString(),
+      newPassword,
+    );
+    return { message: "Local password set successfully" };
+  }
+
   @Post("upload")
   @UseInterceptors(FileInterceptor("file"))
   async uploadFile(@UploadedFile() file: Express.Multer.File) {

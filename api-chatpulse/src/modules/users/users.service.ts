@@ -386,4 +386,49 @@ export class UsersService {
       .exec();
     return Boolean(hit);
   }
+
+  async removeGalleryPhoto(
+    id: string,
+    photoUrl: string,
+    currentUser: AuthUser,
+  ): Promise<string[]> {
+    if (currentUser.role !== "admin" && currentUser._id.toString() !== id) {
+      throw new ForbiddenException(
+        "You can only delete images from your own gallery",
+      );
+    }
+    if (!photoUrl?.trim()) {
+      throw new BadRequestException("Photo URL is required");
+    }
+    const user = await this.userModel
+      .findByIdAndUpdate(
+        id,
+        { $pull: { gallery: photoUrl } },
+        { new: true },
+      )
+      .select("gallery")
+      .exec();
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+    return user.gallery || [];
+  }
+
+  async setInitialPassword(userId: string, newPassword: string): Promise<void> {
+    if (!newPassword || newPassword.length < 6) {
+      throw new BadRequestException("Password must be at least 6 characters");
+    }
+    const user = await this.userModel.findById(userId).exec();
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+    if (user.authProvider !== "google") {
+      throw new BadRequestException(
+        "This account already has a local password. Use change password instead.",
+      );
+    }
+    user.password = await bcrypt.hash(newPassword, 10);
+    user.authProvider = "both";
+    await user.save();
+  }
 }
